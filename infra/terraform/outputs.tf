@@ -1,21 +1,22 @@
 # ─── Outputs ──────────────────────────────────────────────────────────────────
 
 output "frontend_url" {
-  description = "Frontend URL (your GITEX demo URL)"
-  value       = "https://${azurerm_linux_web_app.frontend.default_hostname}"
+  description = "Frontend URL"
+  value       = "https://${azurerm_static_web_app.frontend.default_host_name}"
+}
+
+output "static_web_app_name" {
+  description = "Static Web App name"
+  value       = azurerm_static_web_app.frontend.name
+}
+
+output "deployment_token" {
+  description = "Deployment token for CI/CD (add as GitHub secret)"
+  value       = azurerm_static_web_app.frontend.api_key
+  sensitive   = true
 }
 
 output "resource_group_name" {
-  description = "Resource group name (needed for CI/CD)"
-  value       = azurerm_resource_group.rg.name
-}
-
-output "app_service_name" {
-  description = "App Service name (needed for CI/CD deployment)"
-  value       = azurerm_linux_web_app.frontend.name
-}
-
-output "app_service_plan" {
-  description = "App Service Plan name"
-  value       = azurerm_service_plan.plan.name
+  description = "Resource group name"
+  value       = data.azurerm_resource_group.rg.name
 }

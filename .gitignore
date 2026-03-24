@@ -24,6 +24,3 @@ __pycache__/
 *.tar.gz
 *.7z
 *.exe
-
-infra
-.github

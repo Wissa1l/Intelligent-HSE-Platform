@@ -24,12 +24,11 @@ export const API_CONFIG = {
     mock: true,
   },
   parking: {
-    baseUrl: import.meta.env.VITE_PARKING_API_URL ?? 'http://localhost:8002',
+    baseUrl: import.meta.env.VITE_PARKING_API_URL ?? 'http://localhost:5000',
     endpoints: {
       detect: '/detect/',
     },
-    // Flip to false once the parking backend is running
-    mock: true,
+    mock: false,
   },
   waste: {
     baseUrl: import.meta.env.VITE_WASTE_API_URL ?? 'http://localhost:5000',

@@ -65,7 +65,7 @@ const ThirdModule = () => {
     stopVideo(); if (!videoRef.current) return;
     videoRef.current.src = src; videoRef.current.load();
     setIsActive(true); setIsVideoMode(true); setVideoFileName(label); setError(null);
-    videoRef.current.onloadedmetadata = () => { detectionInterval.current = setInterval(runDetection, 1000); };
+    videoRef.current.onloadedmetadata = () => { videoRef.current?.play(); detectionInterval.current = setInterval(runDetection, 1000); };
   }, [stopVideo, runDetection]);
 
   const handleUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -96,7 +96,7 @@ const ThirdModule = () => {
             isAlerted ? "border-destructive animate-border-glow glow-danger" : isActive ? "border-primary/30" : "border-border"
           }`}>
             <div className="relative flex-1 bg-muted">
-              <video ref={videoRef} autoPlay playsInline muted={!isVideoMode} controls={isVideoMode} loop={isVideoMode}
+              <video ref={videoRef} autoPlay playsInline muted controls={isVideoMode} loop={isVideoMode}
                 className={`w-full h-full object-cover ${isActive ? "block" : "hidden"}`} />
               {isActive && !isVideoMode && (
                 <div className="absolute inset-0 pointer-events-none">

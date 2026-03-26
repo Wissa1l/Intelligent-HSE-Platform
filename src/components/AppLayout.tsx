@@ -17,9 +17,9 @@ import { cn } from "@/lib/utils";
 
 const navItems = [
   { to: "/epi-detection", icon: HardHat, label: "EPI" }, // Protection individuelle
-  { to: "/zone-dangereuse", icon: ShieldAlert, label: "Zones Dangereuses" }, // Danger
+  { to: "/zone-dangereuse", icon: ShieldAlert, label: "Walkway" }, // Danger
   { to: "/parking", icon: Car, label: "Parking" }, // Parking
-  { to: "/zones-interdites", icon: Footprints, label: "Zones interdites" },
+  { to: "/zones-dangereuses", icon: Footprints, label: "Zones Dangereuses" },
   { to: "/collecte-dechets", icon: Trash2, label: "Collecte Déchets" },
 ];
 

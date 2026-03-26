@@ -36,9 +36,9 @@ const App = () => (
               <Route element={<AppLayout />}>
                 <Route path="/" element={<FirstModule />} />
                 <Route path="/epi-detection" element={<FirstModule />} />
-                <Route path="/zone-dangereuse" element={<SecondModule />} />
+                <Route path="/walkway" element={<SecondModule />} />
                 <Route path="/parking" element={<ThirdModule />} />
-                <Route path="/walkway" element={<FourthModule />} />
+                <Route path="/zone-dangereuse" element={<FourthModule />} />
                 <Route path="/collecte-dechets" element={<WasteCollection />} />
               </Route>
             </Route>

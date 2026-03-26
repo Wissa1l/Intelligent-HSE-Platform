@@ -13,6 +13,7 @@ import FourthModule from "./pages/Module-04/FourthModule";
 import ThirdModule from "./pages/Module-03/ThirdModule";
 import SecondModule from "./pages/Module-02/SecondModule";
 import WasteCollection from "./pages/Module-05/WasteCollection";
+import MachineLaneModule from "./pages/Module-06/MachineLaneModule";
 
 
 const queryClient = new QueryClient();
@@ -41,6 +42,7 @@ const App = () => (
                 <Route path="/zones-dangereuses" element={<FourthModule />} />
                 <Route path="/walkway" element={<Navigate to="/zones-dangereuses" replace />} />
                 <Route path="/collecte-dechets" element={<WasteCollection />} />
+                <Route path="/machine-lane" element={<MachineLaneModule />} />
               </Route>
             </Route>
             <Route path="*" element={<NotFound />} />

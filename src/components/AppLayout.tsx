@@ -10,6 +10,7 @@ import {
   Footprints,
   HardHat,
   Trash2,
+  Zap,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -21,6 +22,7 @@ const navItems = [
   { to: "/parking", icon: Car, label: "Parking" }, // Parking
   { to: "/zones-dangereuses", icon: Footprints, label: "Zones Dangereuses" },
   { to: "/collecte-dechets", icon: Trash2, label: "Collecte Déchets" },
+  { to: "/machine-lane", icon: Zap, label: "Machine Lane" },
 ];
 
 

@@ -25,3 +25,4 @@ __pycache__/
 *.7z
 *.exe
 infra
+.claude/

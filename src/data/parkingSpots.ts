@@ -27,7 +27,7 @@ export const PARKING_CONFIG: ParkingCamera[] = [
   {
     pk: 1,
     id: 'PARK-01',
-    name: 'Parking Visiteurs',
+    name: 'Parking Calibration Video',
     zone: 'A',
     spots: [
       { id: 'A1', label: 'Place A1' },
@@ -35,31 +35,13 @@ export const PARKING_CONFIG: ParkingCamera[] = [
       { id: 'A3', label: 'Place A3' },
       { id: 'A4', label: 'Place A4' },
       { id: 'A5', label: 'Place A5' },
-    ],
-  },
-  {
-    pk: 2,
-    id: 'PARK-02',
-    name: 'Parking Employés',
-    zone: 'B',
-    spots: [
-      { id: 'B1', label: 'Place B1' },
-      { id: 'B2', label: 'Place B2' },
-      { id: 'B3', label: 'Place B3' },
-      { id: 'B4', label: 'Place B4' },
-      { id: 'B5', label: 'Place B5' },
-      { id: 'B6', label: 'Place B6' },
-    ],
-  },
-  {
-    pk: 3,
-    id: 'PARK-03',
-    name: 'Parking Livraison',
-    zone: 'C',
-    spots: [
-      { id: 'C1', label: 'Place C1' },
-      { id: 'C2', label: 'Place C2' },
-      { id: 'C3', label: 'Place C3' },
+      { id: 'A6', label: 'Place A6' },
+      { id: 'A7', label: 'Place A7' },
+      { id: 'A8', label: 'Place A8' },
+      { id: 'A9', label: 'Place A9' },
+      { id: 'A10', label: 'Place A10' },
+      { id: 'A11', label: 'Place A11' },
+      { id: 'A12', label: 'Place A12' },
     ],
   },
 ];

@@ -24,7 +24,7 @@ export const API_CONFIG = {
     mock: true,
   },
   parking: {
-    baseUrl: import.meta.env.VITE_PARKING_API_URL ?? 'http://localhost:5000',
+    baseUrl: import.meta.env.VITE_PARKING_API_URL ?? 'http://localhost:8002',
     endpoints: {
       detect: '/detect/',
       detectTrack: '/detect-track/',

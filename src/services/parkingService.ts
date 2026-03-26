@@ -15,6 +15,10 @@ export interface SpotDetection {
   occupied: boolean;
   confidence: number;
   alert?: string;
+  totalOccupiedSec?: number;
+  currentOccupiedSec?: number;
+  episodesCount?: number;
+  lastEpisodeDurationSec?: number;
 }
 
 export interface ParkingDetectionResult {
@@ -23,6 +27,8 @@ export interface ParkingDetectionResult {
   occupiedCount: number;
   freeCount: number;
 }
+
+export interface ParkingTrackingResult extends ParkingDetectionResult {}
 
 // ── Mock ─────────────────────────────────────────────────────────────────────
 
@@ -64,4 +70,60 @@ export async function detectParkingOccupancy(
   const response = await fetch(url, { method: 'POST', body: formData });
   if (!response.ok) throw new Error(`Parking API error: ${response.status}`);
   return response.json();
+}
+
+export async function trackParkingOccupancy(
+  imageBlob: Blob,
+  cameraId: string,
+  spotIds: string[],
+  sessionId: string,
+): Promise<ParkingTrackingResult> {
+  if (API_CONFIG.parking.mock) {
+    return detectParkingOccupancy(imageBlob, cameraId, spotIds);
+  }
+
+  const formData = new FormData();
+  formData.append('file', imageBlob, 'frame.jpg');
+  formData.append('camera_id', cameraId);
+  formData.append('spot_ids', JSON.stringify(spotIds));
+  formData.append('session_id', sessionId);
+
+  const url = `${API_CONFIG.parking.baseUrl}${API_CONFIG.parking.endpoints.detectTrack}`;
+  const response = await fetch(url, { method: 'POST', body: formData });
+  if (!response.ok) throw new Error(`Parking tracking API error: ${response.status}`);
+  return response.json();
+}
+
+export async function stopParkingTracking(sessionId: string): Promise<void> {
+  if (API_CONFIG.parking.mock) return;
+
+  const url = `${API_CONFIG.parking.baseUrl}${API_CONFIG.parking.endpoints.stopTrack}`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: sessionId }),
+  });
+  if (!response.ok) throw new Error(`Parking stop tracking error: ${response.status}`);
+}
+
+export async function pauseParkingTracking(sessionId: string): Promise<void> {
+  if (API_CONFIG.parking.mock) return;
+
+  const response = await fetch(`${API_CONFIG.parking.baseUrl}/track-pause/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: sessionId }),
+  });
+  if (!response.ok) throw new Error(`Parking pause tracking error: ${response.status}`);
+}
+
+export async function resumeParkingTracking(sessionId: string): Promise<void> {
+  if (API_CONFIG.parking.mock) return;
+
+  const response = await fetch(`${API_CONFIG.parking.baseUrl}/track-resume/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: sessionId }),
+  });
+  if (!response.ok) throw new Error(`Parking resume tracking error: ${response.status}`);
 }

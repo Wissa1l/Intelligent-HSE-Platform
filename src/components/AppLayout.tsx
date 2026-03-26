@@ -19,7 +19,7 @@ const navItems = [
   { to: "/epi-detection", icon: HardHat, label: "EPI" }, // Protection individuelle
   { to: "/zone-dangereuse", icon: ShieldAlert, label: "Zones Dangereuses" }, // Danger
   { to: "/parking", icon: Car, label: "Parking" }, // Parking
-  { to: "/walkway", icon: Footprints, label: "Walkway" },
+  { to: "/zones-interdites", icon: Footprints, label: "Zones interdites" },
   { to: "/collecte-dechets", icon: Trash2, label: "Collecte Déchets" },
 ];
 

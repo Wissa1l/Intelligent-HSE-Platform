@@ -6,12 +6,9 @@ import { detectParkingOccupancy, type SpotDetection } from "@/services/parkingSe
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import parkingVideo from "./parking1_changed.mp4";
 
-const PRELOADED_VIDEOS = [
-  { fileName: "video1_.mp4", label: "Vidéo 1" },
-  { fileName: "video2_.mp4", label: "Vidéo 2" },
-  { fileName: "video3.mp4",  label: "Vidéo 3" },
-];
+const PRELOADED_VIDEOS = [{ src: parkingVideo, label: "Video parking calibré" }];
 
 const ThirdModule = () => {
   const [selectedCamIdx, setSelectedCamIdx] = useState(0);
@@ -35,6 +32,21 @@ const ThirdModule = () => {
   const alertCount = spotDetections.filter((s) => !!s.alert).length;
   const isAlerted = alertCount > 0;
   const occupancyPct = totalSpots > 0 && hasDetections ? Math.round((occupiedCount / totalSpots) * 100) : 0;
+
+  const detBySpotId = spotDetections.reduce<Record<string, SpotDetection>>((acc, det) => {
+    acc[det.spotId] = det;
+    return acc;
+  }, {});
+
+  const freeSpotsList = (camera?.spots ?? []).filter((spot) => {
+    const det = detBySpotId[spot.id];
+    return hasDetections ? !!det && !det.occupied : true;
+  });
+
+  const occupiedSpotsList = (camera?.spots ?? []).filter((spot) => {
+    const det = detBySpotId[spot.id];
+    return hasDetections ? !!det && !!det.occupied : false;
+  });
 
   const runDetection = useCallback(async () => {
     if (!videoRef.current || !camera) return;
@@ -96,7 +108,7 @@ const ThirdModule = () => {
             isAlerted ? "border-destructive animate-border-glow glow-danger" : isActive ? "border-primary/30" : "border-border"
           }`}>
             <div className="relative flex-1 bg-muted">
-              <video ref={videoRef} autoPlay playsInline muted controls={isVideoMode} loop={isVideoMode}
+              <video ref={videoRef} autoPlay playsInline muted={!isVideoMode} controls={isVideoMode} loop={isVideoMode}
                 className={`w-full h-full object-cover ${isActive ? "block" : "hidden"}`} />
               {isActive && !isVideoMode && (
                 <div className="absolute inset-0 pointer-events-none">
@@ -128,8 +140,8 @@ const ThirdModule = () => {
                 <button onClick={() => fileInputRef.current?.click()} className="px-2.5 py-1.5 rounded-md bg-secondary text-secondary-foreground text-xs font-mono hover:bg-primary hover:text-primary-foreground transition-colors">
                   <Upload size={12} className="inline mr-1" />Uploader
                 </button>
-                {PRELOADED_VIDEOS.map(({ fileName, label }) => (
-                  <button key={fileName} onClick={() => loadVideo(`/Video_test/${fileName}`, label)}
+                {PRELOADED_VIDEOS.map(({ src, label }) => (
+                  <button key={label} onClick={() => loadVideo(src, label)}
                     className="px-2.5 py-1.5 rounded-md bg-secondary text-secondary-foreground text-xs font-mono hover:bg-primary hover:text-primary-foreground transition-colors">{label}</button>
                 ))}
                 <div className="w-px h-5 bg-border mx-1" />
@@ -146,7 +158,7 @@ const ThirdModule = () => {
         </div>
 
         {/* ── Right: sidebar ── */}
-        <aside className="flex flex-col gap-3 overflow-y-auto">
+        <aside className="flex flex-col gap-3">
           {/* Camera selector — top of sidebar */}
           <Select value={String(selectedCamIdx)} onValueChange={(v) => setSelectedCamIdx(Number(v))}>
             <SelectTrigger className="w-full font-mono text-sm h-10">
@@ -180,33 +192,59 @@ const ThirdModule = () => {
             <Progress value={hasDetections ? occupancyPct : 0} className="h-2.5" />
           </div>
 
-          {/* Full spot status list */}
-          <div className="rounded-xl border border-border bg-card flex flex-col flex-1 min-h-0">
-            <div className="px-4 py-2.5 border-b border-border">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">État des places</h2>
+          {/* Places (2 grilles, sans scroll) */}
+          <div className="rounded-xl border border-border bg-card flex flex-col gap-3 p-3">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                Places libres (vert)
+              </h2>
+              <div className="grid grid-cols-2 gap-1">
+                {freeSpotsList.map((spot) => {
+                  const det = detBySpotId[spot.id];
+                  const occupied = !!det?.occupied;
+                  const pending = !hasDetections;
+                  return (
+                    <div
+                      key={spot.id}
+                      className="flex items-center gap-2 px-2 py-1 rounded-md bg-background/40"
+                      title={spot.label}
+                    >
+                      <div
+                        className={`w-2.5 h-2.5 rounded-full ${
+                          pending ? "bg-muted-foreground/30" : occupied ? "bg-destructive" : "bg-success"
+                        }`}
+                      />
+                      <span className="font-mono text-[11px] truncate">{spot.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex-1 overflow-y-auto divide-y divide-border">
-              {camera?.spots.map((spot) => {
-                const det = spotDetections.find((d) => d.spotId === spot.id);
-                const occupied = det?.occupied ?? false;
-                const pending = !hasDetections;
-                return (
-                  <div key={spot.id} className={`px-4 py-2.5 flex items-center justify-between transition-colors ${
-                    !pending && occupied ? "bg-destructive/5" : ""
-                  }`}>
-                    <div className="flex items-center gap-2.5">
-                      <div className={`w-2.5 h-2.5 rounded-full ${pending ? "bg-muted-foreground/30" : occupied ? "bg-destructive" : "bg-success"}`} />
-                      <span className="font-mono text-sm">{spot.label}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {det?.alert && <AlertTriangle size={11} className="text-destructive" />}
-                      <Badge variant={pending ? "outline" : occupied ? "destructive" : "secondary"} className="font-mono text-xs px-1.5 py-0">
-                        {pending ? "—" : occupied ? "Occupée" : "Libre"}
-                      </Badge>
-                    </div>
-                  </div>
-                );
-              })}
+
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                Places occupées (rouge)
+              </h2>
+              <div className="grid grid-cols-2 gap-1">
+                {occupiedSpotsList.length === 0 && hasDetections ? (
+                  <p className="text-xs text-muted-foreground font-mono col-span-2 text-center">Aucune</p>
+                ) : (
+                  occupiedSpotsList.map((spot) => {
+                    const det = detBySpotId[spot.id];
+                    return (
+                      <div
+                        key={spot.id}
+                        className="flex items-center gap-2 px-2 py-1 rounded-md bg-destructive/5"
+                        title={spot.label}
+                      >
+                        <div className="w-2.5 h-2.5 rounded-full bg-destructive" />
+                        <span className="font-mono text-[11px] truncate">{spot.label}</span>
+                        {det?.alert && <AlertTriangle size={12} className="text-destructive ml-auto" />}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
           </div>
         </aside>

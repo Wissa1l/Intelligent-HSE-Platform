@@ -1,8 +1,8 @@
 import { useState, useCallback } from "react";
 import { ShieldAlert, Activity } from "lucide-react";
-import WebcamFeed from "@/components/WebcamFeed";
-import EPIStatusPanel, { type EPIStatus } from "@/components/EPIStatusPanel";
-import BuzzerAlert from "@/components/BuzzerAlert";
+import WebcamFeed from "@/components/shared/WebcamFeed";
+import EPIStatusPanel, { type EPIStatus } from "@/pages/epi/components/EPIStatusPanel";
+import BuzzerAlert from "@/components/shared/BuzzerAlert";
 
 const EPI_CLASSES = [
   "ear_protection",

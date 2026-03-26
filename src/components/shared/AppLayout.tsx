@@ -10,19 +10,18 @@ import {
   Footprints,
   HardHat,
   Trash2,
-  Zap,
+  Truck,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { to: "/epi-detection", icon: HardHat, label: "EPI" }, // Protection individuelle
-  { to: "/zone-dangereuse", icon: ShieldAlert, label: "Walkway" }, // Danger
-  { to: "/parking", icon: Car, label: "Parking" }, // Parking
-  { to: "/zones-dangereuses", icon: Footprints, label: "Zones Dangereuses" },
-  { to: "/collecte-dechets", icon: Trash2, label: "Collecte Déchets" },
-  { to: "/machine-lane", icon: Zap, label: "Machine Lane" },
+  { to: "/epi", icon: HardHat, label: "EPI" },
+  { to: "/zones-dangereuses", icon: Truck, label: "Voie Engins" },
+  { to: "/parking", icon: Car, label: "Parking" },
+  { to: "/walkway", icon: Footprints, label: "Zones Interdites" },
+  { to: "/waste", icon: Trash2, label: "Collecte Déchets" },
 ];
 
 

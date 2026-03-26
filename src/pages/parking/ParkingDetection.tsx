@@ -1,16 +1,14 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Camera, CameraOff, Upload, ShieldAlert, ShieldCheck, Car, AlertTriangle } from "lucide-react";
-import BuzzerAlert from "@/components/BuzzerAlert";
+import BuzzerAlert from "@/components/shared/BuzzerAlert";
 import { PARKING_CONFIG } from "@/data/parkingSpots";
 import { detectParkingOccupancy, type SpotDetection } from "@/services/parkingService";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import parkingVideo from "./parking1_changed.mp4";
+const PRELOADED_VIDEOS = [{ src: "/videos/parking_demo.mp4", label: "Video parking calibré" }];
 
-const PRELOADED_VIDEOS = [{ src: parkingVideo, label: "Video parking calibré" }];
-
-const ThirdModule = () => {
+const ParkingDetection = () => {
   const [selectedCamIdx, setSelectedCamIdx] = useState(0);
   const [muted, setMuted] = useState(false);
   const [isActive, setIsActive] = useState(false);
@@ -253,4 +251,4 @@ const ThirdModule = () => {
   );
 };
 
-export default ThirdModule;
+export default ParkingDetection;

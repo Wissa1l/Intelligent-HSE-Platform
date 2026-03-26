@@ -1,8 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Camera, CameraOff, Upload, ShieldAlert, ShieldCheck, SlidersHorizontal } from "lucide-react";
-import BuzzerAlert from "@/components/BuzzerAlert";
+import BuzzerAlert from "@/components/shared/BuzzerAlert";
 import { detectEPI } from "@/lib/epiDetectionApi";
-import WorkerCards, { NO_CLASS_MAP, type WorkerDetection } from "@/components/Workerscards";
+import WorkerCards, { NO_CLASS_MAP, type WorkerDetection } from "./components/Workerscards";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -35,9 +35,9 @@ const mockCameras = [
 ];
 
 const PRELOADED_VIDEOS = [
-  { fileName: "video1_.mp4", label: "Vidéo 1" },
-  { fileName: "video2_.mp4", label: "Vidéo 2" },
-  { fileName: "video3.mp4",  label: "Vidéo 3" },
+  { fileName: "epi_demo_1.mp4", label: "Vidéo 1" },
+  { fileName: "epi_demo_2.mp4", label: "Vidéo 2" },
+  { fileName: "epi_demo_3.mp4", label: "Vidéo 3" },
 ];
 
 interface RawDetection {
@@ -84,7 +84,7 @@ function groupDetections(detections: RawDetection[], watchedEpis: string[]): Wor
 
 type CamEPIConfig = Record<number, string[]>;
 
-const FirstModule = () => {
+const EpiDetection = () => {
   const [selectedCamIdx, setSelectedCamIdx] = useState(0);
   const [muted, setMuted] = useState(false);
   const [isActive, setIsActive] = useState(false);
@@ -220,7 +220,7 @@ const FirstModule = () => {
                   <Upload size={12} className="inline mr-1" />Uploader
                 </button>
                 {PRELOADED_VIDEOS.map(({ fileName, label }) => (
-                  <button key={fileName} onClick={() => loadVideo(`/Video_test/${fileName}`, label)}
+                  <button key={fileName} onClick={() => loadVideo(`/videos/${fileName}`, label)}
                     className="px-2.5 py-1.5 rounded-md bg-secondary text-secondary-foreground text-xs font-mono hover:bg-primary hover:text-primary-foreground transition-colors">{label}</button>
                 ))}
                 <div className="w-px h-5 bg-border mx-1" />
@@ -304,4 +304,4 @@ const FirstModule = () => {
   );
 };
 
-export default FirstModule;
+export default EpiDetection;

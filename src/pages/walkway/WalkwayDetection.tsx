@@ -17,8 +17,8 @@ import {
   PieChartIcon,
   TrendingUp,
 } from "lucide-react";
-import BuzzerAlert from "@/components/BuzzerAlert";
-import { SafeZoneCanvas } from "@/components/SafeZoneCanvas";
+import BuzzerAlert from "@/components/shared/BuzzerAlert";
+import { SafeZoneCanvas } from "./components/SafeZoneCanvas";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -131,7 +131,7 @@ type FrameHistoryItem = {
   gravitySummary: string;
 };
 
-const FourthModule = () => {
+const WalkwayDetection = () => {
   const [sourceMode, setSourceMode] = useState<SourceMode>("existing");
   const [muted, setMuted] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -1010,4 +1010,4 @@ const FourthModule = () => {
   );
 };
 
-export default FourthModule;
+export default WalkwayDetection;

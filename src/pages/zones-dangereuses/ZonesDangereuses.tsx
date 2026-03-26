@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import LanePolygonDrawer from "@/components/LanePolygonDrawer";
-import LaneAlertPanel from "@/components/LaneAlertPanel";
+import LanePolygonDrawer from "./components/LanePolygonDrawer";
+import LaneAlertPanel from "./components/LaneAlertPanel";
 import { playAlarm } from "@/utils/sound";
 
 const MACHINE_LANE_API_BASE = import.meta.env.VITE_MACHINE_LANE_API_URL ?? "http://localhost:8003";
@@ -30,7 +30,7 @@ interface Alert {
   timestamp: string;
 }
 
-const MachineLaneModule = () => {
+const ZonesDangereuses = () => {
   const [phase, setPhase] = useState<"select" | "drawing" | "streaming">("select");
   const [selectedVideoKey, setSelectedVideoKey] = useState<string | null>(null);
   const [pendingVideoKey, setPendingVideoKey] = useState<string>("");
@@ -416,4 +416,4 @@ const MachineLaneModule = () => {
   );
 };
 
-export default MachineLaneModule;
+export default ZonesDangereuses;

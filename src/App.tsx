@@ -2,18 +2,17 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
-import AppLayout from "@/components/AppLayout";
+import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
+import AppLayout from "@/components/shared/AppLayout";
 
-import FirstModule from "./pages/Module-01/FirstModule";
+import EpiDetection from "./pages/epi/EpiDetection";
 import NotFound from "./pages/NotFound";
 
-import { AuthProvider, useAuth } from "@/context/AuthContext";
-import FourthModule from "./pages/Module-04/FourthModule";
-import ThirdModule from "./pages/Module-03/ThirdModule";
-import SecondModule from "./pages/Module-02/SecondModule";
-import WasteCollection from "./pages/Module-05/WasteCollection";
-import MachineLaneModule from "./pages/Module-06/MachineLaneModule";
+import { AuthProvider } from "@/context/AuthContext";
+import ZonesDangereuses from "./pages/zones-dangereuses/ZonesDangereuses";
+import ParkingDetection from "./pages/parking/ParkingDetection";
+import WalkwayDetection from "./pages/walkway/WalkwayDetection";
+import WasteCollection from "./pages/waste/WasteCollection";
 
 
 const queryClient = new QueryClient();
@@ -35,14 +34,12 @@ const App = () => (
     
             <Route element={<ProtectedRoute />}>
               <Route element={<AppLayout />}>
-                <Route path="/" element={<FirstModule />} />
-                <Route path="/epi-detection" element={<FirstModule />} />
-                <Route path="/zone-dangereuse" element={<SecondModule />} />
-                <Route path="/parking" element={<ThirdModule />} />
-                <Route path="/zones-dangereuses" element={<FourthModule />} />
-                <Route path="/walkway" element={<Navigate to="/zones-dangereuses" replace />} />
-                <Route path="/collecte-dechets" element={<WasteCollection />} />
-                <Route path="/machine-lane" element={<MachineLaneModule />} />
+                <Route path="/" element={<EpiDetection />} />
+                <Route path="/epi" element={<EpiDetection />} />
+                <Route path="/zones-dangereuses" element={<ZonesDangereuses />} />
+                <Route path="/parking" element={<ParkingDetection />} />
+                <Route path="/walkway" element={<WalkwayDetection />} />
+                <Route path="/waste" element={<WasteCollection />} />
               </Route>
             </Route>
             <Route path="*" element={<NotFound />} />

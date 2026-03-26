@@ -172,9 +172,9 @@ const ZonesDangereuses = () => {
       {/* ── Header ─────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between gap-3 flex-shrink-0">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Détection Machine Lane</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Voie Engins</h1>
           <p className="text-sm text-muted-foreground font-mono">
-            Surveillance des intrusions dans les voies de circulation des engins
+            Surveillance IA des voies de circulation — Détection d'intrusions
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -200,8 +200,8 @@ const ZonesDangereuses = () => {
       <div className="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-4 min-h-0">
 
         {/* ── Left: unified video / canvas viewer ── */}
-        <div className="flex flex-col min-h-0">
-          <div className={`flex-1 flex flex-col rounded-xl overflow-hidden border-2 transition-colors min-h-[400px] ${
+        <div className="flex flex-col gap-3 min-h-0">
+          <div className={`flex flex-col rounded-xl overflow-hidden border-2 transition-colors flex-1 min-h-[350px] ${
             phase === "streaming" && hasAlert
               ? "border-destructive animate-border-glow glow-danger"
               : phase !== "select"

@@ -111,12 +111,12 @@ const WasteCollection = () => {
       </div>
 
       {/* ── Main grid ── */}
-      <div className="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-4 min-h-0">
+      <div className="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-4 min-h-0">
         {/* ── Left: video ── */}
         <div className="flex flex-col gap-3 min-h-0">
           {/* Video card */}
-          <div className={`flex-1 flex flex-col rounded-xl overflow-hidden border-2 transition-colors min-h-[400px] ${
-            result ? "border-success/30" : isAnalyzing ? "border-primary/30" : isDragging ? "border-primary glow-primary" : file ? "border-border" : "border-border border-dashed"
+          <div className={`flex flex-col rounded-xl overflow-hidden border-2 transition-colors flex-1 min-h-[350px] ${
+            result ? "border-success/30" : isAnalyzing ? "border-primary/30" : isDragging ? "border-primary glow-primary" : "border-border"
           }`}
             onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
             onDragLeave={() => setIsDragging(false)}

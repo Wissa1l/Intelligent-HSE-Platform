@@ -181,8 +181,8 @@ const EpiDetection = () => {
       {/* ── Main grid ── */}
       <div className="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-4 min-h-0">
         {/* ── Left: video ── */}
-        <div className="flex flex-col min-h-0">
-          <div className={`flex-1 flex flex-col rounded-xl overflow-hidden border-2 transition-colors min-h-[400px] ${
+        <div className="flex flex-col gap-3 min-h-0">
+          <div className={`flex flex-col rounded-xl overflow-hidden border-2 transition-colors flex-1 min-h-[350px] ${
             isAlerted ? "border-destructive animate-border-glow glow-danger" : isActive ? "border-primary/30" : "border-border"
           }`}>
             <div className="relative flex-1 bg-muted">

@@ -1,11 +1,11 @@
-// Service simulé pour la détection EPI (mock)
+import { API_CONFIG } from '@/config/api';
 
 export async function detectEPI(imageBlob: Blob, cameraId?: string, watchedEpis?: string[]) {
   const formData = new FormData();
   formData.append('file', imageBlob, 'image.jpg');
 
-  // Adapter l'URL si le backend tourne ailleurs
-  const response = await fetch('http://localhost:8000/detect/', {
+  const url = `${API_CONFIG.epi.baseUrl}${API_CONFIG.epi.endpoints.detect}`;
+  const response = await fetch(url, {
     method: 'POST',
     body: formData,
   });

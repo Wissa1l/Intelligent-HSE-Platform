@@ -42,8 +42,6 @@ function groupDetections(
     (d) => POSITIVE_EPI_CLASSES.includes(d.class) || d.class in NO_CLASS_MAP
   );
 
-  console.log("[groupDetections] persons:", persons.length, "epis:", epis.length, "watched:", watchedEpis);
-
   const assignToWorker = (bbox: [number, number, number, number] | null) => {
     const [px1, py1, px2, py2] = bbox ?? [0, 0, Infinity, Infinity];
     const detected: string[] = [];
@@ -130,16 +128,12 @@ const WebcamFeed = ({ isAlerted, cameraId, watchedEpis, onDetection }: WebcamFee
       try {
         const result = await detectEPI(blob, cameraId, watchedEpis);
         const raw: RawDetection[] = result.detections || [];
-        console.log("[WebcamFeed] raw:", raw.map(d => d.class));
-        console.log("[WebcamFeed] resolvedWatchedEpis:", resolvedWatchedEpis);
         const grouped = groupDetections(raw, resolvedWatchedEpis);
-        console.log("[WebcamFeed] workers:", grouped);
         setWorkers(grouped);
         if (typeof onDetection === "function") onDetection(raw);
-      } catch (e) {
+      } catch {
         setWorkers([]);
         if (typeof onDetection === "function") onDetection([]);
-        console.error("Erreur détection EPI:", e);
       }
     }, "image/jpeg", 0.85);
   }, [cameraId, watchedEpis, onDetection, resolvedWatchedEpis]);

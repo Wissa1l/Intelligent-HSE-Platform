@@ -10,6 +10,7 @@ interface BuzzerAlertProps {
 const BuzzerAlert = ({ isActive, muted, onToggleMute }: BuzzerAlertProps) => {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const oscillatorRef = useRef<OscillatorNode | null>(null);
+  const lfoRef = useRef<OscillatorNode | null>(null);
 
   const startBuzzer = useCallback(() => {
     if (muted) return;
@@ -29,6 +30,7 @@ const BuzzerAlert = ({ isActive, muted, onToggleMute }: BuzzerAlertProps) => {
       lfo.connect(lfoGain);
       lfoGain.connect(gain.gain);
       lfo.start();
+      lfoRef.current = lfo;
 
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -40,6 +42,8 @@ const BuzzerAlert = ({ isActive, muted, onToggleMute }: BuzzerAlertProps) => {
   }, [muted]);
 
   const stopBuzzer = useCallback(() => {
+    lfoRef.current?.stop();
+    lfoRef.current = null;
     oscillatorRef.current?.stop();
     oscillatorRef.current = null;
     audioCtxRef.current?.close();

@@ -41,4 +41,12 @@ export const API_CONFIG = {
     // Flip to true to use mock data when bac_detection_docker is not running
     mock: false,
   },
+  machineLane: {
+    baseUrl: (import.meta.env.VITE_MACHINE_LANE_API_URL ?? import.meta.env.VITE_ZONES_DANGEREUSES_API_URL ?? 'http://localhost:8003').replace(/\/$/, ''),
+    endpoints: {
+      usePredefined: '/use_predefined/',
+      ws: '/ws/',
+    },
+    mock: false,
+  },
 } as const;

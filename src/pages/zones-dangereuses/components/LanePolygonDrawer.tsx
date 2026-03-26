@@ -29,7 +29,7 @@ const LanePolygonDrawer: React.FC<LanePolygonDrawerProps> = ({
   // Load background image — also initialise saved polygon if provided
   useEffect(() => {
     const img = new Image();
-    img.src = `data:image/jpeg;base64,${firstFrame}`;
+    img.src = firstFrame.startsWith("data:") ? firstFrame : `data:image/jpeg;base64,${firstFrame}`;
     img.onload = () => {
       imgRef.current = img;
 

@@ -1,7 +1,7 @@
-const API_BASE = import.meta.env.VITE_WALKWAY_API_URL ?? "http://localhost:8000";
-const WS_BASE =
-  import.meta.env.VITE_SAFEZONE_WS_URL ??
-  API_BASE.replace(/^http/i, "ws");
+import { API_CONFIG } from '@/config/api';
+
+const API_BASE = API_CONFIG.walkway.baseUrl;
+const WS_BASE = API_BASE.replace(/^http/i, "ws");
 
 export interface SafeZonePoint {
   x: number;

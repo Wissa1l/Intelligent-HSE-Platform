@@ -38,8 +38,8 @@ const App = () => (
                 <Route path="/epi-detection" element={<FirstModule />} />
                 <Route path="/zone-dangereuse" element={<SecondModule />} />
                 <Route path="/parking" element={<ThirdModule />} />
-                <Route path="/zones-interdites" element={<FourthModule />} />
-                <Route path="/walkway" element={<Navigate to="/zones-interdites" replace />} />
+                <Route path="/zones-dangereuses" element={<FourthModule />} />
+                <Route path="/walkway" element={<Navigate to="/zones-dangereuses" replace />} />
                 <Route path="/collecte-dechets" element={<WasteCollection />} />
               </Route>
             </Route>

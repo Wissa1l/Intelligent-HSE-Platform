@@ -110,7 +110,7 @@ const FirstModule = () => {
 
   // ── Detection ───────────────────────────────────────────────────────────────
   const runDetection = useCallback(async () => {
-    if (!videoRef.current) return;
+    if (!videoRef.current || videoRef.current.paused) return;
     const canvas = document.createElement("canvas");
     canvas.width = videoRef.current.videoWidth || 640;
     canvas.height = videoRef.current.videoHeight || 360;
@@ -145,11 +145,20 @@ const FirstModule = () => {
   }, [runDetection, camera]);
 
   const loadVideo = useCallback((src: string, label: string) => {
-    stopVideo(); if (!videoRef.current) return;
-    videoRef.current.src = src; videoRef.current.load();
+    if (detectionInterval.current) { clearInterval(detectionInterval.current); detectionInterval.current = null; }
+    if (videoRef.current?.srcObject) { (videoRef.current.srcObject as MediaStream).getTracks().forEach((t) => t.stop()); videoRef.current.srcObject = null; }
+    if (!videoRef.current) return;
     setIsActive(true); setIsVideoMode(true); setVideoFileName(label); setError(null);
-    videoRef.current.onloadedmetadata = () => { detectionInterval.current = setInterval(runDetection, 500); };
-  }, [stopVideo, runDetection]);
+    const vid = videoRef.current;
+    vid.src = src;
+    vid.muted = true;
+    vid.load();
+    vid.onloadeddata = () => {
+      vid.play().then(() => {
+        detectionInterval.current = setInterval(runDetection, 500);
+      }).catch(() => {});
+    };
+  }, [runDetection]);
 
   const handleUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]; if (!f || !f.type.startsWith("video/")) return;
@@ -186,7 +195,7 @@ const FirstModule = () => {
             isAlerted ? "border-destructive animate-border-glow glow-danger" : isActive ? "border-primary/30" : "border-border"
           }`}>
             <div className="relative flex-1 bg-muted">
-              <video ref={videoRef} autoPlay playsInline muted={!isVideoMode} controls={isVideoMode} loop={isVideoMode}
+              <video ref={videoRef} autoPlay playsInline muted controls={isVideoMode} loop={isVideoMode}
                 className={`w-full h-full object-cover ${isActive ? "block" : "hidden"}`} />
               {isActive && !isVideoMode && (
                 <div className="absolute inset-0 pointer-events-none">

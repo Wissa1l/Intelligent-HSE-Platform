@@ -73,7 +73,8 @@ const CHART_COLORS = {
   high: "#ef4444",
 };
 
-const DEMO_BACKEND_VIDEO_URL = "http://localhost:8000/videos/Video%20sahara%201.mp4";
+const WALKWAY_BASE = import.meta.env.VITE_WALKWAY_API_URL ?? "http://localhost:8000";
+const DEMO_BACKEND_VIDEO_URL = `${WALKWAY_BASE}/videos/Video%20sahara%201.mp4`;
 
 const CircularLegend = ({ payload }: LegendProps) => {
   if (!payload?.length) return null;

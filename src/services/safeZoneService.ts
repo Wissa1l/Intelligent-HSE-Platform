@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_SAFEZONE_API_URL ?? "http://localhost:8000";
+const API_BASE = import.meta.env.VITE_WALKWAY_API_URL ?? "http://localhost:8000";
 const WS_BASE =
   import.meta.env.VITE_SAFEZONE_WS_URL ??
   API_BASE.replace(/^http/i, "ws");

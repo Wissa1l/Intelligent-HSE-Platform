@@ -96,7 +96,7 @@ const EpiDetection = () => {
             <div className="video-toolbar-left">
               <div className="cam-badge">
                 <span className={`dot ${isActive ? "green" : "offline"}`} />
-                EPI-01 — Détection EPI
+                EPI — Surveillance chantier
               </div>
             </div>
             <div className="video-toolbar-right">

@@ -97,7 +97,7 @@ const WorkerCards = ({ workers, watchedEpis }: WorkerCardsProps) => {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground">
         <Shield size={36} className="opacity-30" />
-        <p className="font-mono text-xs uppercase tracking-wider text-center">
+        <p className="font-sans text-xs uppercase tracking-wider text-center">
           Aucun travailleur détecté
         </p>
       </div>
@@ -122,7 +122,7 @@ const WorkerCards = ({ workers, watchedEpis }: WorkerCardsProps) => {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <div
-                  className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-mono font-bold ${
+                  className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-sans font-bold ${
                     nonCompliant
                       ? "bg-destructive/20 text-destructive"
                       : "bg-success/20 text-success"
@@ -130,7 +130,7 @@ const WorkerCards = ({ workers, watchedEpis }: WorkerCardsProps) => {
                 >
                   {worker.workerId}
                 </div>
-                <span className="font-mono text-sm font-medium text-foreground">
+                <span className="font-sans text-sm font-medium text-foreground">
                   Worker ID : {worker.workerId}
                 </span>
               </div>
@@ -138,14 +138,14 @@ const WorkerCards = ({ workers, watchedEpis }: WorkerCardsProps) => {
                 {nonCompliant ? (
                   <>
                     <ShieldOff size={14} className="text-destructive" />
-                    <span className="font-mono text-xs text-destructive">
+                    <span className="font-sans text-xs text-destructive">
                       {worker.missingEpis.length} manquant{worker.missingEpis.length > 1 ? "s" : ""}
                     </span>
                   </>
                 ) : (
                   <>
                     <Shield size={14} className="text-success" />
-                    <span className="font-mono text-xs text-success">Conforme</span>
+                    <span className="font-sans text-xs text-success">Conforme</span>
                   </>
                 )}
               </div>
@@ -180,7 +180,7 @@ const WorkerCards = ({ workers, watchedEpis }: WorkerCardsProps) => {
                   >
                     <def.icon />
                     <span
-                      className={`font-mono text-[10px] uppercase tracking-wide leading-tight text-center ${
+                      className={`font-sans text-[10px] uppercase tracking-wide leading-tight text-center ${
                         status === "present"
                           ? "text-primary/80"
                           : status === "absent"
@@ -197,7 +197,7 @@ const WorkerCards = ({ workers, watchedEpis }: WorkerCardsProps) => {
 
             {/* Confidence */}
             <div className="mt-2 flex justify-end">
-              <span className="font-mono text-[10px] text-muted-foreground/60">
+              <span className="font-sans text-[10px] text-muted-foreground/60">
                 conf. {(worker.confidence * 100).toFixed(0)}%
               </span>
             </div>

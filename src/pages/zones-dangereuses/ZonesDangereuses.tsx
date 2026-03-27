@@ -114,7 +114,7 @@ const ZonesDangereuses = () => {
             <div className="video-toolbar-left">
               <div className="cam-badge">
                 <span className={`dot ${isStreaming ? "green" : "offline"}`} />
-                VOIE-01 — {selectedInfo?.name ?? "Zone chargement"}
+                VE — {selectedInfo?.name ?? "Voie engins"}
               </div>
             </div>
             <div className="video-toolbar-right">

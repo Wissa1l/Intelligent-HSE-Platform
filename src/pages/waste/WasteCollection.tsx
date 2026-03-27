@@ -4,9 +4,9 @@ import { analyzeWasteVideo, type WasteAnalysisResult, type WasteAnalysisResponse
 import { listVideos, type BlobVideo } from "@/services/videoBlobService";
 
 const TRUCKS = [
-  { id: "truck-001", label: "Truck 001" },
-  { id: "truck-002", label: "Truck 002" },
-  { id: "truck-003", label: "Truck 003" },
+  { id: "truck-001", label: "Camion 01" },
+  { id: "truck-002", label: "Camion 02" },
+  { id: "truck-003", label: "Camion 03" },
 ];
 
 const RESULT_GROUPS: { label: string; keys: { key: keyof WasteAnalysisResult; label: string }[] }[] = [
@@ -71,7 +71,7 @@ const WasteCollection = () => {
             <div className="video-toolbar-left">
               <div className="cam-badge">
                 <span className={`dot ${result ? "green" : "offline"}`} />
-                {TRUCKS.find(t => t.id === selectedTruck)?.label ?? "Truck"} — Collecte
+                CD — {TRUCKS.find(t => t.id === selectedTruck)?.label ?? "Collecte"}
               </div>
             </div>
             <div className="video-toolbar-right">
@@ -103,7 +103,7 @@ const WasteCollection = () => {
             {isAnalyzing && (
               <div style={{ position: "absolute", inset: 0, background: "rgba(250,248,245,0.85)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16 }}>
                 <div style={{ width: 280 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-muted)", marginBottom: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--font)", fontSize: 11, color: "var(--text-muted)", marginBottom: 8 }}>
                     <span>Détection YOLO + IA</span><span>{Math.round(progress)}%</span>
                   </div>
                   <div className="occ-track"><div className="occ-fill" style={{ width: `${progress}%` }} /></div>
@@ -138,7 +138,7 @@ const WasteCollection = () => {
         {error && (
           <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 14px", background: "var(--red-bg)", borderRadius: "var(--radius-sm)", border: "1px solid var(--red-border)", marginTop: 8 }}>
             <AlertCircle size={14} style={{ color: "var(--red)" }} />
-            <span style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--red)" }}>{error}</span>
+            <span style={{ fontFamily: "var(--font)", fontSize: 12, color: "var(--red)" }}>{error}</span>
           </div>
         )}
       </div>
@@ -203,12 +203,12 @@ const WasteCollection = () => {
               <div className="panel-label">Résultats</div>
               {RESULT_GROUPS.map(group => (
                 <div key={group.label} style={{ marginBottom: 12 }}>
-                  <div style={{ fontFamily: "var(--mono)", fontSize: 10, fontWeight: 600, letterSpacing: "0.8px", color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>{group.label}</div>
+                  <div style={{ fontFamily: "var(--font)", fontSize: 10, fontWeight: 600, letterSpacing: "0.8px", color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>{group.label}</div>
                   <div className="item-list">
                     {group.keys.map(({ key, label }) => (
                       <div key={key} className="item-row">
                         <span className="item-row-name">{label}</span>
-                        <span style={{ fontFamily: "var(--mono)", fontWeight: 700 }}>{summary[key]}</span>
+                        <span style={{ fontFamily: "var(--font)", fontWeight: 700 }}>{summary[key]}</span>
                       </div>
                     ))}
                   </div>

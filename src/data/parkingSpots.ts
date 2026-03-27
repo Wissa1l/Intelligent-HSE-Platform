@@ -26,8 +26,8 @@ export interface ParkingCamera {
 export const PARKING_CONFIG: ParkingCamera[] = [
   {
     pk: 1,
-    id: 'PARK-01',
-    name: 'Parking Calibration Video',
+    id: 'PK-01',
+    name: 'Parking extérieur',
     zone: 'A',
     spots: [
       { id: 'A1', label: 'Place A1' },

@@ -37,8 +37,8 @@ export interface CameraZones {
 
 export const WALKWAY_ZONE_CONFIG: CameraZones[] = [
   {
-    cameraId: 'WALK-01',
-    cameraName: 'Walkway Entrée',
+    cameraId: 'ZI-01',
+    cameraName: 'Entrée principale',
     zones: [
       {
         id: 'w01-z1',
@@ -67,8 +67,8 @@ export const WALKWAY_ZONE_CONFIG: CameraZones[] = [
     ],
   },
   {
-    cameraId: 'WALK-02',
-    cameraName: 'Walkway Atelier',
+    cameraId: 'ZI-02',
+    cameraName: 'Atelier mécanique',
     zones: [
       {
         id: 'w02-z1',
@@ -85,8 +85,8 @@ export const WALKWAY_ZONE_CONFIG: CameraZones[] = [
     ],
   },
   {
-    cameraId: 'WALK-03',
-    cameraName: 'Walkway Stockage',
+    cameraId: 'ZI-03',
+    cameraName: 'Zone de stockage',
     zones: [
       {
         id: 'w03-z1',

@@ -169,11 +169,11 @@ const EpiDetection = () => {
           <span className="panel-label">Statistiques</span>
           <div className="stats-row">
             <div className="stat-card green">
-              <div className="val">{isActive ? workers.length : "—"}</div>
+              <div className="val">{isActive ? workers.length : 0}</div>
               <div className="label">Travailleurs</div>
             </div>
             <div className="stat-card red">
-              <div className="val">{isActive ? nonCompliant.length : "—"}</div>
+              <div className="val">{isActive ? nonCompliant.length : 0}</div>
               <div className="label">Non-conformes</div>
             </div>
           </div>
@@ -183,7 +183,7 @@ const EpiDetection = () => {
         <div className="panel-section">
           <div className="panel-row">
             <span className="panel-label">Frames analysées</span>
-            <span className="f-val">{isActive ? frameCount : "—"}</span>
+            <span className="f-val">{isActive ? frameCount : 0}</span>
           </div>
         </div>
 

@@ -132,11 +132,11 @@ const ParkingDetection = () => {
           <span className="panel-label">Statistiques</span>
           <div className="stats-row">
             <div className="stat-card green">
-              <div className="val">{has ? free : "—"}</div>
+              <div className="val">{has ? free : 0}</div>
               <div className="label">Libres</div>
             </div>
             <div className="stat-card red">
-              <div className="val">{has ? occupied : "—"}</div>
+              <div className="val">{has ? occupied : 0}</div>
               <div className="label">Occupées</div>
             </div>
           </div>
@@ -146,7 +146,7 @@ const ParkingDetection = () => {
         <div className="panel-section">
           <div className="panel-row">
             <span className="panel-label">Taux d'occupation</span>
-            <span className="f-val">{has ? `${pct}%` : "—"}</span>
+            <span className="f-val">{has ? `${pct}%` : 0}</span>
           </div>
           <div className="occupancy-bar">
             <div className="occupancy-bar-fill" style={{ width: `${has ? pct : 0}%` }} />

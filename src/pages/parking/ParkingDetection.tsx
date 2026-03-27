@@ -35,7 +35,8 @@ const ParkingDetection = () => {
     if (videoRef.current?.srcObject) { (videoRef.current.srcObject as MediaStream).getTracks().forEach(t => t.stop()); videoRef.current.srcObject = null; }
     if (videoRef.current?.src) { URL.revokeObjectURL(videoRef.current.src); videoRef.current.src = ""; }
     if (interval.current) { clearInterval(interval.current); interval.current = null; }
-    setIsActive(false); setFileName(null); setSpots([]);
+    setIsActive(false); setFileName(null);
+    // Keep spots so results remain visible after stop
   }, []);
 
   const loadVideo = useCallback((src: string, label: string) => {

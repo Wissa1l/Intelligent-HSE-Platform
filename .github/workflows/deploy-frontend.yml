@@ -36,6 +36,7 @@ jobs:
           VITE_WALKWAY_API_URL: ${{ secrets.VITE_WALKWAY_API_URL || 'http://localhost:8001' }}
           VITE_PARKING_API_URL: ${{ secrets.VITE_PARKING_API_URL || 'http://localhost:8002' }}
           VITE_WASTE_API_URL: ${{ secrets.VITE_WASTE_API_URL || 'http://localhost:5000' }}
+          VITE_MACHINE_LANE_API_URL: ${{ secrets.VITE_MACHINE_LANE_API_URL }}
           VITE_VIDEOS_BLOB_URL: ${{ secrets.VITE_VIDEOS_BLOB_URL }}
 
       - name: Deploy to Azure Static Web Apps

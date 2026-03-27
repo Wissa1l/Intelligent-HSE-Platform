@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Upload, Camera, Play, Square, Volume2, SlidersHorizontal, AlertTriangle } from "lucide-react";
+import { Square, Volume2, AlertTriangle, Camera } from "lucide-react";
 import { detectEPI } from "@/lib/epiDetectionApi";
+import { listVideos, type BlobVideo } from "@/services/videoBlobService";
 import WorkerCards, { NO_CLASS_MAP, type WorkerDetection } from "./components/Workerscards";
 
 export const MODEL_CLASSES = {
@@ -14,18 +15,6 @@ const EPI_CLASSES: string[] = [MODEL_CLASSES.HARDHAT, MODEL_CLASSES.MASK, MODEL_
 const POSITIVE_EPI_CLASSES = ["Hardhat", "Mask", "Safety Vest", "Gloves", "Glasses", "Boots"];
 const PERSON_CLASSES = ["Person"];
 const EPI_LABELS: Record<string, string> = { [MODEL_CLASSES.HARDHAT]: "Casque", [MODEL_CLASSES.MASK]: "Masque", [MODEL_CLASSES.SAFETY_VEST]: "Gilet" };
-
-const CAMERAS = [
-  { pk: 1, id: "CAM-01", name: "Entrée principale" },
-  { pk: 2, id: "CAM-02", name: "Atelier mécanique" },
-  { pk: 3, id: "CAM-03", name: "Zone de stockage" },
-];
-
-const PRELOADED_VIDEOS = [
-  { fileName: "epi_demo_1.mp4", label: "Vidéo 1" },
-  { fileName: "epi_demo_2.mp4", label: "Vidéo 2" },
-  { fileName: "epi_demo_3.mp4", label: "Vidéo 3" },
-];
 
 interface RawDetection { class: string; confidence: number; bbox: [number, number, number, number]; }
 
@@ -48,29 +37,29 @@ function groupDetections(detections: RawDetection[], watchedEpis: string[]): Wor
 }
 
 const EpiDetection = () => {
-  const [camIdx, setCamIdx] = useState(0);
+  const [blobVideos, setBlobVideos] = useState<BlobVideo[]>([]);
+  const [selectedVideo, setSelectedVideo] = useState<string>("");
+  const [selectedEpis, setSelectedEpis] = useState<string[]>([...EPI_CLASSES]);
   const [muted, setMuted] = useState(false);
   const [isActive, setIsActive] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [workers, setWorkers] = useState<WorkerDetection[]>([]);
   const [frameCount, setFrameCount] = useState(0);
-  const [epiConfig, setEpiConfig] = useState<Record<number, string[]>>(() => Object.fromEntries(CAMERAS.map(c => [c.pk, [...EPI_CLASSES]])));
   const [epiDropdownOpen, setEpiDropdownOpen] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const interval = useRef<ReturnType<typeof setInterval> | null>(null);
-  const camera = CAMERAS[camIdx];
-  const selectedEpis = epiConfig[camera.pk] ?? [];
   const nonCompliant = workers.filter(w => w.missingEpis.length > 0);
   const isAlerted = nonCompliant.length > 0;
+
+  useEffect(() => { listVideos("epi").then(setBlobVideos).catch(() => {}); }, []);
 
   const detect = useCallback(async () => {
     if (!videoRef.current || videoRef.current.paused) return;
     const c = document.createElement("canvas"); c.width = videoRef.current.videoWidth || 640; c.height = videoRef.current.videoHeight || 360;
     c.getContext("2d")?.drawImage(videoRef.current, 0, 0, c.width, c.height);
-    c.toBlob(async (blob) => { if (!blob) return; try { const r = await detectEPI(blob, camera.id, selectedEpis); setWorkers(groupDetections(r.detections || [], selectedEpis)); setFrameCount(prev => prev + 1); } catch {} }, "image/jpeg", 0.85);
-  }, [camera, selectedEpis]);
+    c.toBlob(async (blob) => { if (!blob) return; try { const r = await detectEPI(blob, "EPI-01", selectedEpis); setWorkers(groupDetections(r.detections || [], selectedEpis)); setFrameCount(prev => prev + 1); } catch {} }, "image/jpeg", 0.85);
+  }, [selectedEpis]);
 
   const stop = useCallback(() => {
     if (videoRef.current?.srcObject) { (videoRef.current.srcObject as MediaStream).getTracks().forEach(t => t.stop()); videoRef.current.srcObject = null; }
@@ -78,10 +67,6 @@ const EpiDetection = () => {
     if (interval.current) { clearInterval(interval.current); interval.current = null; }
     setIsActive(false); setFileName(null); setWorkers([]); setFrameCount(0);
   }, []);
-
-  const startCam = useCallback(async () => {
-    try { const s = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } }); if (videoRef.current) { videoRef.current.srcObject = s; setIsActive(true); interval.current = setInterval(detect, 2000); } } catch {}
-  }, [detect]);
 
   const loadVideo = useCallback((src: string, label: string) => {
     if (interval.current) { clearInterval(interval.current); interval.current = null; }
@@ -91,20 +76,7 @@ const EpiDetection = () => {
     v.onloadeddata = () => { v.play().then(() => { interval.current = setInterval(detect, 500); }).catch(() => {}); };
   }, [detect]);
 
-  const handleUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (f) loadVideo(URL.createObjectURL(f), f.name);
-    e.target.value = "";
-  }, [loadVideo]);
 
-  const toggleEpi = useCallback((epi: string) => {
-    setEpiConfig(p => {
-      const c = p[camera.pk] ?? [];
-      return { ...p, [camera.pk]: c.includes(epi) ? c.filter(x => x !== epi) : [...c, epi] };
-    });
-  }, [camera.pk]);
-
-  useEffect(() => { stop(); }, [camIdx, stop]);
   useEffect(() => () => stop(), [stop]);
 
   const statusClass = isActive ? (isAlerted ? "alert" : "active") : "offline";
@@ -124,7 +96,7 @@ const EpiDetection = () => {
             <div className="video-toolbar-left">
               <div className="cam-badge">
                 <span className={`dot ${isActive ? "green" : "offline"}`} />
-                {camera.id} — {camera.name}
+                EPI-01 — Détection EPI
               </div>
             </div>
             <div className="video-toolbar-right">
@@ -136,36 +108,20 @@ const EpiDetection = () => {
           </div>
           <div className="video-container">
             <div className="noise" />
-            <video ref={videoRef} autoPlay playsInline muted={muted} style={{ width: "100%", height: "100%", objectFit: "cover", display: isActive ? "block" : "none" }} />
+            <video ref={videoRef} crossOrigin="anonymous" autoPlay playsInline controls muted={muted} style={{ width: "100%", height: "100%", objectFit: "cover", display: isActive ? "block" : "none" }} />
             {!isActive && (
               <div className="video-placeholder">
                 <div className="cam-icon"><Camera size={24} /></div>
-                <p>Démarrez la caméra ou chargez une vidéo</p>
+                <p>Sélectionnez une vidéo pour commencer</p>
               </div>
             )}
           </div>
           <div className="video-footer">
             <div className="video-footer-left">
-              <input ref={fileInputRef} type="file" accept="video/*" onChange={handleUpload} hidden />
-              <button className="btn btn-outline btn-sm" onClick={() => fileInputRef.current?.click()}>
-                <Upload size={14} /> Importer
-              </button>
-              {PRELOADED_VIDEOS.map(v => (
-                <button key={v.fileName} className="btn btn-outline btn-sm" onClick={() => loadVideo(`/videos/${v.fileName}`, v.label)}>
-                  <Play size={14} /> {v.label}
-                </button>
-              ))}
+              {isActive && <button className="btn btn-primary" onClick={stop}><Square size={14} /> Arrêter</button>}
             </div>
             <div className="video-footer-right">
-              {isActive ? (
-                <button className="btn btn-primary" onClick={stop}>
-                  <Square size={14} /> Arrêter
-                </button>
-              ) : (
-                <button className="btn btn-primary" onClick={startCam}>
-                  <Camera size={14} /> Démarrer
-                </button>
-              )}
+              {!isActive && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sélectionnez une vidéo</span>}
             </div>
           </div>
         </div>
@@ -182,10 +138,30 @@ const EpiDetection = () => {
 
         {/* Source selector */}
         <div className="panel-section">
-          <span className="panel-label">Source</span>
-          <select className="select-input" value={camIdx} onChange={e => setCamIdx(Number(e.target.value))}>
-            {CAMERAS.map((c, i) => <option key={c.pk} value={i}>{c.id} — {c.name}</option>)}
+          <span className="panel-label">Source vidéo</span>
+          <select className="select-input" value={selectedVideo} onChange={e => { const url = e.target.value; setSelectedVideo(url); if (url) { stop(); loadVideo(url, blobVideos.find(v => v.url === url)?.name ?? "Vidéo"); } }}>
+            <option value="">Choisir une vidéo...</option>
+            {blobVideos.map(v => <option key={v.url} value={v.url}>{v.name}</option>)}
           </select>
+        </div>
+
+        {/* EPI selector */}
+        <div className="panel-section" style={{ position: "relative" }}>
+          <span className="panel-label">EPI surveillés</span>
+          <button className="select-input" onClick={() => setEpiDropdownOpen(o => !o)} style={{ cursor: "pointer", textAlign: "left", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>{selectedEpis.length === 0 ? "Aucun" : selectedEpis.length === EPI_CLASSES.length ? "Tous" : selectedEpis.map(e => EPI_LABELS[e]).join(", ")}</span>
+            <span style={{ fontSize: 10, color: "var(--text-muted)" }}>{selectedEpis.length}/{EPI_CLASSES.length}</span>
+          </button>
+          {epiDropdownOpen && (
+            <div style={{ position: "absolute", top: "100%", left: 20, right: 20, zIndex: 10, background: "var(--bg-panel)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", boxShadow: "0 4px 12px rgba(0,0,0,0.1)", padding: 6 }}>
+              {EPI_CLASSES.map(epi => (
+                <label key={epi} style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 10px", borderRadius: 6, cursor: "pointer", fontSize: 12, fontWeight: 500, color: "var(--text)" }}>
+                  <input type="checkbox" checked={selectedEpis.includes(epi)} onChange={() => setSelectedEpis(prev => prev.includes(epi) ? prev.filter(x => x !== epi) : [...prev, epi])} style={{ accentColor: "#e87b35" }} />
+                  {EPI_LABELS[epi]}
+                </label>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Stats */}
@@ -211,27 +187,6 @@ const EpiDetection = () => {
           </div>
         </div>
 
-        {/* EPI config */}
-        <div className="panel-section">
-          <span className="panel-label">EPI surveillés</span>
-          <div className="epi-config-row" style={{ position: "relative" }}>
-            <button className="btn btn-outline btn-sm" onClick={() => setEpiDropdownOpen(o => !o)}>
-              <SlidersHorizontal size={14} />
-              {selectedEpis.length} EPI surveillé{selectedEpis.length > 1 ? "s" : ""}
-            </button>
-            {epiDropdownOpen && (
-              <div className="epi-dropdown">
-                <div className="epi-dropdown-title">EPI à surveiller</div>
-                {EPI_CLASSES.map(epi => (
-                  <label key={epi} className="epi-dropdown-item">
-                    <input type="checkbox" checked={selectedEpis.includes(epi)} onChange={() => toggleEpi(epi)} />
-                    {EPI_LABELS[epi]}
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
 
         {/* Workers list */}
         <div className="panel-section panel-section-grow">

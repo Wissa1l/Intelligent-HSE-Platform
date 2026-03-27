@@ -1,38 +1,25 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Volume2, Play, Trash2, RotateCcw, Eye, EyeOff, Camera, Loader2, CheckCircle, Upload, Square } from "lucide-react";
-import LanePolygonDrawer from "./components/LanePolygonDrawer";
+import { Volume2, Eye, EyeOff, Camera, Loader2, CheckCircle, Square } from "lucide-react";
 import LaneAlertPanel from "./components/LaneAlertPanel";
 import { playAlarm } from "@/utils/sound";
 import { API_CONFIG } from "@/config/api";
+import { listVideos, type BlobVideo } from "@/services/videoBlobService";
+import { LANE_ZONE_CONFIG } from "@/data/laneZones";
 
 const API_BASE = API_CONFIG.machineLane.baseUrl;
 const WS_BASE = API_BASE.replace(/^http/, "ws");
 
-const PREDEFINED_VIDEOS = [
-  { key: "forklift_warehouse", label: "Entrepôt Chariot Élévateur" },
-  { key: "construction_site", label: "Chantier de Construction" },
-];
-
-const STEPS = [
-  { n: "01", label: "Charger une vidéo", sub: "Sélectionnez la vidéo à analyser." },
-  { n: "02", label: "Tracer la voie", sub: "Dessinez un polygone sur l'image pour définir la zone." },
-  { n: "03", label: "Modifier si besoin", sub: "Supprimez ou redessinez le polygone à tout moment." },
-  { n: "04", label: "Démarrer le traitement", sub: "Lancez la détection des intrusions en temps réel." },
-];
-
 interface Alert { level: "CRITIQUE" | "DANGER" | "ALERTE"; message: string; timestamp: string; }
 
 const ZonesDangereuses = () => {
-  const [phase, setPhase] = useState<"select" | "drawing" | "streaming">("select");
-  const [selectedVideoKey, setSelectedVideoKey] = useState<string | null>(null);
-  const [pendingVideoKey, setPendingVideoKey] = useState<string>("");
+  const [isStreaming, setIsStreaming] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
-  const [firstFrame, setFirstFrame] = useState<string | null>(null);
+  const [selectedVideo, setSelectedVideo] = useState<string>("");
+  const [selectedZoneIdx, setSelectedZoneIdx] = useState(0);
+  const [blobVideos, setBlobVideos] = useState<BlobVideo[]>([]);
   const [totalFrames, setTotalFrames] = useState(0);
   const [fps, setFps] = useState(0);
-  const [polygons, setPolygons] = useState<Record<string, number[][]>>({});
-  const [isRedrawing, setIsRedrawing] = useState(false);
   const [currentFrame, setCurrentFrame] = useState<string | null>(null);
   const [frameNumber, setFrameNumber] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
@@ -43,64 +30,75 @@ const ZonesDangereuses = () => {
   const isMutedRef = useRef(false);
   const wsRef = useRef<WebSocket | null>(null);
 
+  const zone = LANE_ZONE_CONFIG[selectedZoneIdx];
+
   useEffect(() => { isMutedRef.current = isMuted; }, [isMuted]);
   useEffect(() => () => { wsRef.current?.close(); }, []);
+  useEffect(() => { listVideos("zones-dangereuses").then(setBlobVideos).catch(() => {}); }, []);
 
-  const selectVideo = useCallback(async (videoKey: string) => {
-    setIsLoading(true); setSelectedVideoKey(videoKey);
+  const startAnalysis = useCallback(async (blobUrl: string, polygon: number[][]) => {
+    setIsLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/use_predefined/${videoKey}`, { method: "POST" });
+      const blob = await (await fetch(blobUrl)).blob();
+      const fileName = blobUrl.split('/').pop() ?? 'video.mp4';
+      const formData = new FormData();
+      formData.append('file', blob, fileName);
+      const res = await fetch(`${API_BASE}/upload`, { method: "POST", body: formData });
       if (!res.ok) throw new Error(`Erreur: ${res.status}`);
       const info = await res.json();
-      videoIdRef.current = info.video_id; setTotalFrames(info.total_frames); setFps(info.fps); setFirstFrame(info.first_frame);
-      setPhase("drawing"); setIsRedrawing(false);
+      videoIdRef.current = info.video_id;
+      setTotalFrames(info.total_frames);
+      setFps(info.fps);
+      setCurrentFrame(null); setFrameNumber(0); setIsCompleted(false); setAlerts([]); setShowPolygon(true);
+      setIsStreaming(true);
+
+      // Connect WebSocket and send polygon
+      const ws = new WebSocket(`${WS_BASE}/ws/${info.video_id}`);
+      wsRef.current = ws;
+      ws.onopen = () => ws.send(JSON.stringify({ type: "set_polygon", polygon }));
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.type === "frame") {
+          setCurrentFrame(data.frame); setFrameNumber(data.frame_number); setFps(data.fps);
+          if (data.alerts?.length > 0) {
+            const now = new Date().toLocaleTimeString("fr-FR");
+            setAlerts(prev => [...prev, ...data.alerts.map((a: any) => ({ ...a, timestamp: now }))]);
+            if (!isMutedRef.current) playAlarm(data.alerts.some((a: any) => a.level === "DANGER") ? "critical" : "warning");
+          }
+        } else if (data.type === "completed") { setIsCompleted(true); wsRef.current = null; }
+      };
+      ws.onerror = () => {};
+      ws.onclose = () => { wsRef.current = null; };
     } catch { alert("Erreur lors du chargement de la vidéo."); }
     finally { setIsLoading(false); }
   }, []);
 
-  const handlePolygonSaved = useCallback((polygon: number[][], videoKey: string) => { setPolygons(prev => ({ ...prev, [videoKey]: polygon })); setIsRedrawing(false); }, []);
-  const handleDeletePolygon = useCallback(() => { if (!selectedVideoKey) return; setPolygons(prev => { const n = { ...prev }; delete n[selectedVideoKey]; return n; }); }, [selectedVideoKey]);
+  const handleVideoSelect = useCallback((url: string) => {
+    setSelectedVideo(url);
+    if (url) {
+      wsRef.current?.close();
+      startAnalysis(url, LANE_ZONE_CONFIG[selectedZoneIdx].polygon);
+    }
+  }, [selectedZoneIdx, startAnalysis]);
 
-  const connectWebSocket = useCallback((vid: string, polygon: number[][]) => {
-    const ws = new WebSocket(`${WS_BASE}/ws/${vid}`);
-    wsRef.current = ws;
-    ws.onopen = () => ws.send(JSON.stringify({ type: "set_polygon", polygon }));
-    ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      if (data.type === "frame") {
-        setCurrentFrame(data.frame); setFrameNumber(data.frame_number); setFps(data.fps);
-        if (data.alerts?.length > 0) {
-          const now = new Date().toLocaleTimeString("fr-FR");
-          setAlerts(prev => [...prev, ...data.alerts.map((a: any) => ({ ...a, timestamp: now }))]);
-          if (!isMutedRef.current) playAlarm(data.alerts.some((a: any) => a.level === "DANGER") ? "critical" : "warning");
-        }
-      } else if (data.type === "completed") { setIsCompleted(true); wsRef.current = null; }
-    };
-    ws.onerror = console.error;
-    ws.onclose = () => { wsRef.current = null; };
-  }, []);
-
-  const handleLaunchAnalysis = useCallback(() => {
-    if (!videoIdRef.current || !selectedVideoKey) return;
-    const polygon = polygons[selectedVideoKey]; if (!polygon) return;
-    setPhase("streaming"); setCurrentFrame(null); setFrameNumber(0); setIsCompleted(false); setAlerts([]); setShowPolygon(true);
-    connectWebSocket(videoIdRef.current!, polygon);
-  }, [selectedVideoKey, polygons, connectWebSocket]);
-
-  const togglePolygonVisibility = useCallback(() => { const next = !showPolygon; setShowPolygon(next); wsRef.current?.send(JSON.stringify({ type: "toggle_polygon", visible: next })); }, [showPolygon]);
+  const togglePolygonVisibility = useCallback(() => {
+    const next = !showPolygon;
+    setShowPolygon(next);
+    wsRef.current?.send(JSON.stringify({ type: "toggle_polygon", visible: next }));
+  }, [showPolygon]);
 
   const handleReset = useCallback(() => {
     wsRef.current?.close(); wsRef.current = null;
-    setPhase("select"); setSelectedVideoKey(null); setFirstFrame(null); setCurrentFrame(null);
-    setFrameNumber(0); setTotalFrames(0); setFps(0); setIsCompleted(false); setAlerts([]); setIsRedrawing(false); videoIdRef.current = null;
+    setIsStreaming(false); setSelectedVideo(""); setCurrentFrame(null);
+    setFrameNumber(0); setTotalFrames(0); setFps(0); setIsCompleted(false); setAlerts([]);
+    videoIdRef.current = null;
   }, []);
 
-  const savedPolygon = selectedVideoKey ? polygons[selectedVideoKey] : undefined;
   const progress = totalFrames > 0 ? (frameNumber / totalFrames) * 100 : 0;
-  const selectedInfo = PREDEFINED_VIDEOS.find(v => v.key === selectedVideoKey);
-  const hasAlert = phase === "streaming" && alerts.length > 0;
-  const statusClass = phase === "streaming" ? (hasAlert ? "alert" : "live") : phase === "drawing" ? "waiting" : "offline";
-  const statusText = phase === "select" ? "EN ATTENTE" : phase === "drawing" ? "TRACÉ" : isCompleted ? "TERMINÉ" : "ANALYSE";
+  const selectedInfo = blobVideos.find(v => v.url === selectedVideo);
+  const hasAlert = isStreaming && alerts.length > 0;
+  const statusClass = isStreaming ? (hasAlert ? "alert" : "live") : isLoading ? "waiting" : "offline";
+  const statusText = isStreaming ? (isCompleted ? "TERMINÉ" : "ANALYSE") : isLoading ? "CHARGEMENT" : "EN ATTENTE";
 
   return (
     <>
@@ -115,8 +113,8 @@ const ZonesDangereuses = () => {
           <div className="video-toolbar">
             <div className="video-toolbar-left">
               <div className="cam-badge">
-                <span className={`dot ${phase === "streaming" ? "green" : "offline"}`} />
-                VOIE-01 — {selectedInfo?.label ?? "Zone chargement"}
+                <span className={`dot ${isStreaming ? "green" : "offline"}`} />
+                VOIE-01 — {selectedInfo?.name ?? "Zone chargement"}
               </div>
             </div>
             <div className="video-toolbar-right">
@@ -125,21 +123,19 @@ const ZonesDangereuses = () => {
           </div>
           <div className="video-container">
             <div className="noise" />
-            {phase === "select" && (
+            {!isStreaming && !isLoading && (
               <div className="video-placeholder">
                 <div className="cam-icon"><Camera size={24} /></div>
-                <p>Sélectionnez et chargez une vidéo pour commencer</p>
+                <p>Sélectionnez une vidéo pour commencer</p>
               </div>
             )}
-            {phase === "drawing" && firstFrame && (
-              <div style={{ padding: 16, width: "100%", height: "100%" }}>
-                <LanePolygonDrawer key={isRedrawing ? "redraw" : "view"} firstFrame={firstFrame} savedPolygon={(!isRedrawing && savedPolygon) ? savedPolygon : undefined} onConfirm={(poly) => handlePolygonSaved(poly, selectedVideoKey!)} />
-              </div>
+            {isLoading && (
+              <div className="video-placeholder"><Loader2 size={32} style={{ animation: "spin 1s linear infinite" }} /><p>Chargement de la vidéo...</p></div>
             )}
-            {phase === "streaming" && (
+            {isStreaming && (
               <>
                 {currentFrame ? (
-                  <img src={`data:image/jpeg;base64,${currentFrame}`} alt="Flux" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                  <img src={currentFrame.startsWith("data:") ? currentFrame : `data:image/jpeg;base64,${currentFrame}`} alt="Flux" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                 ) : (
                   <div className="video-placeholder"><Loader2 size={32} style={{ animation: "spin 1s linear infinite" }} /><p>Initialisation...</p></div>
                 )}
@@ -153,19 +149,17 @@ const ZonesDangereuses = () => {
           </div>
           <div className="video-footer">
             <div className="video-footer-left">
-              {phase === "streaming" && (
+              {isStreaming && (
                 <button className="btn btn-outline btn-sm" onClick={togglePolygonVisibility}>
                   {showPolygon ? <><EyeOff size={14} /> Masquer</> : <><Eye size={14} /> Afficher</>}
                 </button>
               )}
-              {phase !== "select" && (
-                <button className="btn btn-outline btn-sm" onClick={handleReset}>Réinitialiser</button>
+              {isStreaming && (
+                <button className="btn btn-primary" onClick={handleReset}><Square size={14} /> Arrêter</button>
               )}
             </div>
             <div className="video-footer-right">
-              {phase === "drawing" && savedPolygon && !isRedrawing && (
-                <button className="btn btn-primary" onClick={handleLaunchAnalysis}><Play size={14} /> Lancer</button>
-              )}
+              {!isStreaming && !isLoading && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sélectionnez une vidéo</span>}
             </div>
           </div>
         </div>
@@ -179,16 +173,17 @@ const ZonesDangereuses = () => {
           </div>
         </div>
         <div className="panel-section">
-          <div className="panel-label">Source</div>
-          <select className="select-input" value={pendingVideoKey} onChange={e => setPendingVideoKey(e.target.value)}>
-            <option value="">Choisir une vidéo...</option>
-            {PREDEFINED_VIDEOS.map(v => <option key={v.key} value={v.key}>{v.label}</option>)}
+          <div className="panel-label">Source vidéo</div>
+          <select className="select-input" value={selectedVideo} onChange={e => handleVideoSelect(e.target.value)}>
+            <option value="">{isLoading ? "Chargement..." : "Choisir une vidéo..."}</option>
+            {blobVideos.map(v => <option key={v.url} value={v.url}>{v.name}</option>)}
           </select>
-          {phase === "select" && (
-            <button className="btn btn-primary" style={{ width:"100%", justifyContent:"center", marginTop:10 }} disabled={!pendingVideoKey || isLoading} onClick={() => pendingVideoKey && selectVideo(pendingVideoKey)}>
-              {isLoading ? "Chargement..." : "Charger la vidéo"}
-            </button>
-          )}
+        </div>
+        <div className="panel-section">
+          <div className="panel-label">Zone</div>
+          <select className="select-input" value={selectedZoneIdx} onChange={e => setSelectedZoneIdx(Number(e.target.value))}>
+            {LANE_ZONE_CONFIG.map((z, i) => <option key={z.id} value={i}>{z.label}</option>)}
+          </select>
         </div>
         <div className="panel-section">
           <div className="panel-label">Statistiques</div>
@@ -200,35 +195,6 @@ const ZonesDangereuses = () => {
         <div className="panel-section">
           <div className="frames-row"><span className="f-label">Progression</span><span className="f-val">{Math.round(progress)}%</span></div>
         </div>
-        {phase === "drawing" && (
-          <div className="panel-section">
-            <div className="panel-label">Zone de surveillance</div>
-            {savedPolygon && !isRedrawing ? (
-              <div className="item-list">
-                <div className="item-row"><span className="item-row-name">Polygone — {selectedInfo?.label}</span><span className="badge-pill safe">Défini</span></div>
-                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                  <button className="btn btn-outline btn-sm" onClick={handleDeletePolygon}><Trash2 size={12} /> Supprimer</button>
-                  <button className="btn btn-outline btn-sm" onClick={() => setIsRedrawing(true)}><RotateCcw size={12} /> Redessiner</button>
-                </div>
-              </div>
-            ) : (
-              <p style={{ fontSize: 12, color: "var(--text-muted)" }}>Cliquez sur l'image pour tracer le polygone (min. 3 points).</p>
-            )}
-          </div>
-        )}
-        {phase === "select" && (
-          <div className="panel-section">
-            <div className="panel-label">Guide</div>
-            <div className="guide-steps">
-              {STEPS.map(s => (
-                <div key={s.n} className="guide-step">
-                  <div className="guide-num">{s.n}</div>
-                  <div><div className="guide-title">{s.label}</div><div className="guide-desc">{s.sub}</div></div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
         <div className="panel-section">
           <div className="panel-label">Alertes en cours</div>
           {alerts.length === 0 ? (

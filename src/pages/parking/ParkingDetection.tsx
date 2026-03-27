@@ -1,9 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Upload, Camera, Play, Square, Volume2, AlertTriangle } from "lucide-react";
+import { Square, Volume2, AlertTriangle, Camera } from "lucide-react";
 import { PARKING_CONFIG } from "@/data/parkingSpots";
 import { detectParkingOccupancy, type SpotDetection } from "@/services/parkingService";
-
-const PRELOADED_VIDEOS = [{ fileName: "parking_demo.mp4", label: "Parking calibré" }];
+import { listVideos, type BlobVideo } from "@/services/videoBlobService";
 
 const ParkingDetection = () => {
   const [camIdx, setCamIdx] = useState(0);
@@ -11,9 +10,10 @@ const ParkingDetection = () => {
   const [isActive, setIsActive] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [spots, setSpots] = useState<SpotDetection[]>([]);
+  const [blobVideos, setBlobVideos] = useState<BlobVideo[]>([]);
+  const [selectedVideo, setSelectedVideo] = useState<string>("");
 
   const videoRef = useRef<HTMLVideoElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const interval = useRef<ReturnType<typeof setInterval> | null>(null);
   const camera = PARKING_CONFIG[camIdx];
   const spotIds = camera?.spots.map(s => s.id) ?? [];
@@ -38,10 +38,6 @@ const ParkingDetection = () => {
     setIsActive(false); setFileName(null); setSpots([]);
   }, []);
 
-  const startCam = useCallback(async () => {
-    try { const s = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } }); if (videoRef.current) { videoRef.current.srcObject = s; setIsActive(true); interval.current = setInterval(detect, 2000); } } catch {}
-  }, [detect]);
-
   const loadVideo = useCallback((src: string, label: string) => {
     if (interval.current) { clearInterval(interval.current); interval.current = null; }
     if (!videoRef.current) return;
@@ -50,12 +46,7 @@ const ParkingDetection = () => {
     v.onloadeddata = () => { v.play().then(() => { interval.current = setInterval(detect, 1000); }).catch(() => {}); };
   }, [detect]);
 
-  const handleUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (f) loadVideo(URL.createObjectURL(f), f.name);
-    e.target.value = "";
-  }, [loadVideo]);
-
+  useEffect(() => { listVideos("parking").then(setBlobVideos).catch(() => {}); }, []);
   useEffect(() => { stop(); }, [camIdx, stop]);
   useEffect(() => () => stop(), [stop]);
 
@@ -91,36 +82,20 @@ const ParkingDetection = () => {
           </div>
           <div className="video-container">
             <div className="noise" />
-            <video ref={videoRef} autoPlay playsInline muted={muted} style={{ width: "100%", height: "100%", objectFit: "cover", display: isActive ? "block" : "none" }} />
+            <video ref={videoRef} crossOrigin="anonymous" autoPlay playsInline controls muted={muted} style={{ width: "100%", height: "100%", objectFit: "cover", display: isActive ? "block" : "none" }} />
             {!isActive && (
               <div className="video-placeholder">
                 <div className="cam-icon"><Camera size={24} /></div>
-                <p>Démarrez la caméra ou chargez une vidéo</p>
+                <p>Sélectionnez une vidéo pour démarrer</p>
               </div>
             )}
           </div>
           <div className="video-footer">
             <div className="video-footer-left">
-              <input ref={fileInputRef} type="file" accept="video/*" onChange={handleUpload} hidden />
-              <button className="btn btn-outline btn-sm" onClick={() => fileInputRef.current?.click()}>
-                <Upload size={14} /> Importer
-              </button>
-              {PRELOADED_VIDEOS.map(v => (
-                <button key={v.fileName} className="btn btn-outline btn-sm" onClick={() => loadVideo(`/videos/${v.fileName}`, v.label)}>
-                  <Play size={14} /> {v.label}
-                </button>
-              ))}
+              {isActive && <button className="btn btn-primary" onClick={stop}><Square size={14} /> Arrêter</button>}
             </div>
             <div className="video-footer-right">
-              {isActive ? (
-                <button className="btn btn-primary" onClick={stop}>
-                  <Square size={14} /> Arrêter
-                </button>
-              ) : (
-                <button className="btn btn-primary" onClick={startCam}>
-                  <Camera size={14} /> Démarrer
-                </button>
-              )}
+              {!isActive && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sélectionnez une vidéo</span>}
             </div>
           </div>
         </div>
@@ -135,9 +110,18 @@ const ParkingDetection = () => {
           </div>
         </div>
 
-        {/* Source selector */}
+        {/* Video source selector */}
         <div className="panel-section">
-          <span className="panel-label">Source</span>
+          <span className="panel-label">Source vidéo</span>
+          <select className="select-input" value={selectedVideo} onChange={e => { const url = e.target.value; setSelectedVideo(url); if (url) { stop(); loadVideo(url, blobVideos.find(v => v.url === url)?.name ?? "Vidéo"); } }}>
+            <option value="">Choisir une vidéo...</option>
+            {blobVideos.map(v => <option key={v.url} value={v.url}>{v.name}</option>)}
+          </select>
+        </div>
+
+        {/* Camera config selector */}
+        <div className="panel-section">
+          <span className="panel-label">Zone</span>
           <select className="select-input" value={camIdx} onChange={e => setCamIdx(Number(e.target.value))}>
             {PARKING_CONFIG.map((c, i) => <option key={c.id} value={i}>{c.id} — {c.name}</option>)}
           </select>

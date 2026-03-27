@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { ShieldCheck, Users, Volume2, Upload, Play, Square, Camera } from "lucide-react";
+import { ShieldCheck, Users, Volume2, Square, Camera } from "lucide-react";
 import { WALKWAY_ZONE_CONFIG } from "@/data/walkwayZones";
 import {
   uploadSafeZoneVideo,
@@ -8,8 +8,7 @@ import {
   createSafeZoneWebSocket,
   type SafeZoneDetectionResult,
 } from "@/services/safeZoneService";
-
-const PRELOADED_VIDEOS = [{ fileName: "walkway_demo.mp4", label: "Démo" }];
+import { listVideos, type BlobVideo } from "@/services/videoBlobService";
 
 const WalkwayDetection = () => {
   const [camIdx, setCamIdx] = useState(0);
@@ -25,8 +24,9 @@ const WalkwayDetection = () => {
   const [intrusion, setIntrusion] = useState(false);
   const [events, setEvents] = useState<Array<{ person_id: number; gravity: string; duration: number }>>([]);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [blobVideos, setBlobVideos] = useState<BlobVideo[]>([]);
+  const [selectedVideo, setSelectedVideo] = useState<string>("");
   const wsRef = useRef<WebSocket | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const sessionIdRef = useRef<string | null>(null);
   const camera = WALKWAY_ZONE_CONFIG[camIdx];
   const isAlerted = intrusion && isActive;
@@ -71,6 +71,8 @@ const WalkwayDetection = () => {
     if (sessionIdRef.current) stopSafeZoneDetection(sessionIdRef.current).catch(() => {});
   }, []);
 
+  useEffect(() => { listVideos("walkway").then(setBlobVideos).catch(() => {}); }, []);
+
   const statusClass = isAlerted ? "alert" : isActive ? "active" : "offline";
   const statusText = isActive ? (fileName || "Analyse") : isUploading ? "Upload..." : "Offline";
 
@@ -114,36 +116,11 @@ const WalkwayDetection = () => {
 
           <div className="video-footer">
             <div className="video-footer-left">
-              <input ref={fileInputRef} type="file" accept="video/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) { setFileName(f.name); startDetection(f); } }} />
-              <button className="btn btn-outline btn-sm" onClick={() => fileInputRef.current?.click()} disabled={isActive || isUploading}>
-                <Upload size={14} /> Uploader
-              </button>
-              {PRELOADED_VIDEOS.map(v => (
-                <button
-                  key={v.fileName}
-                  className="btn btn-outline btn-sm"
-                  disabled={isActive || isUploading}
-                  onClick={async () => {
-                    setFileName(v.label);
-                    try {
-                      const r = await fetch(`/videos/${v.fileName}`);
-                      const b = await r.blob();
-                      startDetection(new File([b], v.fileName, { type: "video/mp4" }));
-                    } catch { setError("Vidéo non trouvée"); }
-                  }}
-                >
-                  <Play size={14} /> {v.label}
-                </button>
-              ))}
+              {isActive && <button className="btn btn-primary" onClick={stopDetection}><Square size={14} /> Arrêter</button>}
             </div>
             <div className="video-footer-right">
-              {isActive ? (
-                <button className="btn btn-primary" onClick={stopDetection}>
-                  <Square size={14} /> Arrêter
-                </button>
-              ) : (
-                <span className="text-xs text-muted">En attente</span>
-              )}
+              {!isActive && !isUploading && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sélectionnez une vidéo</span>}
+              {isUploading && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Chargement...</span>}
             </div>
           </div>
         </div>
@@ -158,17 +135,28 @@ const WalkwayDetection = () => {
           </div>
         </div>
 
-        {/* Source selector */}
+        {/* Video source selector */}
         <div className="panel-section">
-          <div className="panel-label">Source</div>
-          <select
-            className="select-input"
-            value={camIdx}
-            onChange={e => setCamIdx(Number(e.target.value))}
-          >
-            {WALKWAY_ZONE_CONFIG.map((c, i) => (
-              <option key={c.cameraId} value={i}>{c.cameraId} — {c.cameraName}</option>
-            ))}
+          <div className="panel-label">Source vidéo</div>
+          <select className="select-input" value={selectedVideo} onChange={e => {
+            const url = e.target.value;
+            setSelectedVideo(url);
+            if (url) {
+              const name = blobVideos.find(v => v.url === url)?.name ?? "Vidéo";
+              setFileName(name);
+              fetch(url).then(r => r.blob()).then(b => startDetection(new File([b], name, { type: "video/mp4" }))).catch(() => setError("Erreur de chargement"));
+            }
+          }}>
+            <option value="">Choisir une vidéo...</option>
+            {blobVideos.map(v => <option key={v.url} value={v.url}>{v.name}</option>)}
+          </select>
+        </div>
+
+        {/* Zone selector */}
+        <div className="panel-section">
+          <div className="panel-label">Zone</div>
+          <select className="select-input" value={camIdx} onChange={e => setCamIdx(Number(e.target.value))}>
+            {WALKWAY_ZONE_CONFIG.map((c, i) => <option key={c.cameraId} value={i}>{c.cameraId} — {c.cameraName}</option>)}
           </select>
         </div>
 
@@ -193,19 +181,6 @@ const WalkwayDetection = () => {
           <div className="frames-row">
             <span className="val">{frameCount}</span>
           </div>
-        </div>
-
-        {/* Zones list */}
-        <div className="panel-section">
-          <div className="panel-label">Zones surveillées</div>
-          {camera.zones.map(z => (
-            <div key={z.id} className="item-row">
-              <span>{z.label}</span>
-              <span className={`badge-pill ${intrusion ? "alert" : "safe"}`}>
-                {intrusion ? "Intrusion" : "Sécurisé"}
-              </span>
-            </div>
-          ))}
         </div>
 
         {/* Alerts */}

@@ -1,6 +1,7 @@
-import { useState, useRef, useCallback } from "react";
-import { Upload, X, Camera, AlertCircle, Download, Copy, Cpu, Trash2, Volume2, Play } from "lucide-react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { Upload, X, Camera, AlertCircle, Download, Copy, Cpu, Trash2, Volume2 } from "lucide-react";
 import { analyzeWasteVideo, type WasteAnalysisResult, type WasteAnalysisResponse } from "@/services/wasteService";
+import { listVideos, type BlobVideo } from "@/services/videoBlobService";
 
 const TRUCKS = [
   { id: "truck-001", label: "Truck 001" },
@@ -18,6 +19,8 @@ const RESULT_GROUPS: { label: string; keys: { key: keyof WasteAnalysisResult; la
 const WasteCollection = () => {
   const [selectedTruck, setSelectedTruck] = useState("truck-001");
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [blobVideos, setBlobVideos] = useState<BlobVideo[]>([]);
+  const [selectedVideo, setSelectedVideo] = useState<string>("");
   const [muted, setMuted] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
@@ -28,6 +31,8 @@ const WasteCollection = () => {
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => { listVideos("waste").then(setBlobVideos).catch(() => {}); }, []);
 
   const resetState = () => { if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl); setFile(null); setVideoPreviewUrl(null); setResult(null); setError(null); setProgress(0); };
   const handleFile = (f: File) => {
@@ -108,19 +113,14 @@ const WasteCollection = () => {
           </div>
           <div className="video-footer">
             <div className="video-footer-left">
-              <button className="btn btn-outline btn-sm" onClick={() => fileInputRef.current?.click()}>
-                <Upload size={14} /> Uploader
-              </button>
-              {(file || result) && !isAnalyzing && (
-                <button className="btn btn-outline btn-sm" onClick={resetState}>
-                  <X size={14} /> Réinitialiser
-                </button>
-              )}
-            </div>
-            <div className="video-footer-right">
               {file && !isAnalyzing && !result && (
                 <button className="btn btn-primary" onClick={analyze}>
                   <Cpu size={14} /> Analyser
+                </button>
+              )}
+              {(file || result) && !isAnalyzing && (
+                <button className="btn btn-outline btn-sm" onClick={resetState}>
+                  <X size={14} /> Réinitialiser
                 </button>
               )}
               {summary && (
@@ -129,6 +129,9 @@ const WasteCollection = () => {
                   <button className="btn btn-outline btn-sm" onClick={downloadResults}><Download size={14} /> JSON</button>
                 </>
               )}
+            </div>
+            <div className="video-footer-right">
+              {!file && !result && !isAnalyzing && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sélectionnez une vidéo</span>}
             </div>
           </div>
         </div>
@@ -148,7 +151,25 @@ const WasteCollection = () => {
           </div>
         </div>
         <div className="panel-section">
-          <div className="panel-label">Source</div>
+          <div className="panel-label">Source vidéo</div>
+          <select className="select-input" value={selectedVideo} onChange={e => {
+            const url = e.target.value;
+            setSelectedVideo(url);
+            if (url) {
+              resetState();
+              const name = blobVideos.find(v => v.url === url)?.name ?? "Vidéo";
+              fetch(url).then(r => r.blob()).then(b => {
+                const f = new File([b], name, { type: "video/mp4" });
+                handleFile(f);
+              }).catch(() => setError("Erreur de chargement"));
+            }
+          }}>
+            <option value="">Choisir une vidéo...</option>
+            {blobVideos.map(v => <option key={v.url} value={v.url}>{v.name}</option>)}
+          </select>
+        </div>
+        <div className="panel-section">
+          <div className="panel-label">Camion</div>
           <select className="select-input" value={selectedTruck} onChange={e => setSelectedTruck(e.target.value)}>
             {TRUCKS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>

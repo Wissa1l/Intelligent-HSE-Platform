@@ -123,7 +123,7 @@ const ZonesDangereuses = () => {
               <div className={`status-tag ${statusClass}`}><span className="dot" />{statusText}</div>
             </div>
           </div>
-          <div className="video-container">
+          <div className={`video-container${phase === "drawing" ? " drawing" : ""}`}>
             <div className="noise" />
             {phase === "select" && (
               <div className="video-placeholder">
@@ -132,7 +132,7 @@ const ZonesDangereuses = () => {
               </div>
             )}
             {phase === "drawing" && firstFrame && (
-              <div style={{ padding: 16, width: "100%", height: "100%" }}>
+              <div style={{ padding: 16, width: "100%" }}>
                 <LanePolygonDrawer key={isRedrawing ? "redraw" : "view"} firstFrame={firstFrame} savedPolygon={(!isRedrawing && savedPolygon) ? savedPolygon : undefined} onConfirm={(poly) => handlePolygonSaved(poly, selectedVideoKey!)} />
               </div>
             )}
@@ -163,9 +163,6 @@ const ZonesDangereuses = () => {
               )}
             </div>
             <div className="video-footer-right">
-              {phase === "drawing" && savedPolygon && !isRedrawing && (
-                <button className="btn btn-primary" onClick={handleLaunchAnalysis}><Play size={14} /> Lancer</button>
-              )}
             </div>
           </div>
         </div>
@@ -206,10 +203,11 @@ const ZonesDangereuses = () => {
             {savedPolygon && !isRedrawing ? (
               <div className="item-list">
                 <div className="item-row"><span className="item-row-name">Polygone — {selectedInfo?.label}</span><span className="badge-pill safe">Défini</span></div>
-                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                <div style={{ display: "flex", gap: 6 }}>
                   <button className="btn btn-outline btn-sm" onClick={handleDeletePolygon}><Trash2 size={12} /> Supprimer</button>
                   <button className="btn btn-outline btn-sm" onClick={() => setIsRedrawing(true)}><RotateCcw size={12} /> Redessiner</button>
                 </div>
+                <button className="btn btn-primary" style={{ width: "100%", justifyContent: "center", marginTop: 4 }} onClick={handleLaunchAnalysis}><Play size={14} /> Lancer l'analyse</button>
               </div>
             ) : (
               <p style={{ fontSize: 12, color: "var(--text-muted)" }}>Cliquez sur l'image pour tracer le polygone (min. 3 points).</p>

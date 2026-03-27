@@ -274,6 +274,11 @@ button.btn-primary:hover, .btn-primary:hover { background-color: #d46a2a !import
   overflow: hidden;
   min-height: 300px;
   }
+.video-container.drawing {
+  overflow: visible;
+  align-items: flex-start;
+  justify-content: flex-start;
+  }
 
   /* Video placeholder */
 .video-placeholder {

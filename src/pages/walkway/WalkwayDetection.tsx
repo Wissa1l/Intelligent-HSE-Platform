@@ -82,7 +82,7 @@ const WalkwayDetection = () => {
         <div className="main-header">
           <div className="main-title">
             <h1>Zones Interdites</h1>
-            <p>Surveillance IA des zones interdites — Détection d'intrusions</p>
+            <p>Surveillance IA des zones interdites</p>
           </div>
         </div>
 

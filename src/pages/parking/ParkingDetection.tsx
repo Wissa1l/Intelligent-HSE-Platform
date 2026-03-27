@@ -62,7 +62,7 @@ const ParkingDetection = () => {
         <div className="main-header">
           <div className="main-title">
             <h1>Parking Intelligent</h1>
-            <p>Détection IA de l'occupation des places — temps réel</p>
+            <p>Détection IA de l'occupation des places</p>
           </div>
         </div>
         <div className="video-wrap">
@@ -144,13 +144,7 @@ const ParkingDetection = () => {
 
         {/* Occupancy bar */}
         <div className="panel-section">
-          <div className="panel-row">
-            <span className="panel-label">Taux d'occupation</span>
-            <span className="f-val">{has ? `${pct}%` : 0}</span>
-          </div>
-          <div className="occupancy-bar">
-            <div className="occupancy-bar-fill" style={{ width: `${has ? pct : 0}%` }} />
-          </div>
+          <div className="frames-row"><span className="f-label">Taux d'occupation</span><span className="f-val">{has ? `${pct}%` : "0%"}</span></div>
         </div>
 
         {/* Parking grid — free spots */}

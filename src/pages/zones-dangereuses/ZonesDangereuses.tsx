@@ -106,7 +106,7 @@ const ZonesDangereuses = () => {
         <div className="main-header">
           <div className="main-title">
             <h1>Voie Engins</h1>
-            <p>Surveillance IA des voies de circulation — Détection d'intrusions</p>
+            <p>Surveillance IA des voies de circulation</p>
           </div>
         </div>
         <div className="video-wrap">

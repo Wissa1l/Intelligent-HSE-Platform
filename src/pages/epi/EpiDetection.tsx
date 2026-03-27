@@ -88,7 +88,7 @@ const EpiDetection = () => {
         <div className="main-header">
           <div className="main-title">
             <h1>Détection EPI</h1>
-            <p>Surveillance des équipements de protection individuelle — YOLO</p>
+            <p>Surveillance des équipements de protection individuelle</p>
           </div>
         </div>
         <div className="video-wrap">
@@ -181,22 +181,20 @@ const EpiDetection = () => {
 
         {/* Frames count */}
         <div className="panel-section">
-          <div className="panel-row">
-            <span className="panel-label">Frames analysées</span>
-            <span className="f-val">{isActive ? frameCount : 0}</span>
-          </div>
+          <div className="frames-row"><span className="f-label">Frames analysées</span><span className="f-val">{isActive ? frameCount : 0}</span></div>
         </div>
 
-
         {/* Workers list */}
-        <div className="panel-section panel-section-grow">
-          <div className="panel-row">
-            <span className="panel-label">Travailleurs</span>
-            {workers.length > 0 && <span className="badge">{workers.length}</span>}
-          </div>
-          <div className="workers-scroll">
+        <div className="panel-section">
+          <div className="panel-label">Travailleurs</div>
+          {workers.length > 0 ? (
             <WorkerCards workers={workers} watchedEpis={selectedEpis} />
-          </div>
+          ) : (
+            <div className="empty-state">
+              <div className="empty-icon"><Camera size={22} /></div>
+              <p>Aucun travailleur détecté</p>
+            </div>
+          )}
         </div>
 
         {/* Alerts */}

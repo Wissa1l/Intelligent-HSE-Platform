@@ -36,9 +36,25 @@ const ZonesDangereuses = () => {
   useEffect(() => () => { wsRef.current?.close(); }, []);
   useEffect(() => { listVideos("zones-dangereuses").then(setBlobVideos).catch(() => {}); }, []);
 
-  const startAnalysis = useCallback(async (blobUrl: string, polygon: number[][]) => {
+  const startAnalysis = useCallback(async (blobUrl: string, fallbackPolygon: number[][]) => {
     setIsLoading(true);
     try {
+      const fileName = blobUrl.split('/').pop() ?? 'video.mp4';
+
+      // Try to load saved polygon from lane_coords.json for this video
+      let polygon = fallbackPolygon;
+      try {
+        const coordsRes = await fetch(`${API_BASE}/lane-coords/${encodeURIComponent(fileName)}`);
+        if (coordsRes.ok) {
+          const coordsData = await coordsRes.json();
+          if (coordsData.polygon && Array.isArray(coordsData.polygon) && coordsData.polygon.length >= 3) {
+            polygon = coordsData.polygon;
+          }
+        }
+      } catch {
+        // fall back to hardcoded zone if endpoint unreachable
+      }
+
       const res = await fetch(`${API_BASE}/load_url`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: blobUrl }) });
       if (!res.ok) throw new Error(`Erreur: ${res.status}`);
       const info = await res.json();

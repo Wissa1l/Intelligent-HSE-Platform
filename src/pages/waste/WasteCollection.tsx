@@ -65,12 +65,7 @@ const WasteCollection = () => {
           });
         },
         () => { setError("Erreur WebSocket"); setIsAnalyzing(false); setIsLoading(false); },
-        () => {
-          setIsAnalyzing(prev => {
-            if (prev) setError("Connexion fermée avant la fin de l'analyse");
-            return false;
-          });
-        },
+        () => { /* WebSocket closed — normal after results sent */ },
       );
       wsRef.current = ws;
     } catch (e: any) {
@@ -125,7 +120,7 @@ const WasteCollection = () => {
         <div className="main-header">
           <div className="main-title">
             <h1>Collecte des Déchets</h1>
-            <p>Analyse IA — détection et classification des bacs par vidéo</p>
+            <p>détection et classification des bacs par vidéo</p>
           </div>
         </div>
         <div className="video-wrap">

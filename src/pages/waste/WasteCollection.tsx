@@ -27,6 +27,8 @@ const WasteCollection = () => {
   const [summary, setSummary] = useState<WasteAnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [videoEnded, setVideoEnded] = useState(false);
+  const pendingSummaryRef = useRef<WasteAnalysisResult | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => { listVideos("waste").then(setBlobVideos).catch(() => {}); }, []);
@@ -39,6 +41,8 @@ const WasteCollection = () => {
     setIsCompleted(false);
     setIsAnalyzing(false);
     setVideoUrl(blobUrl);
+    setVideoEnded(false);
+    pendingSummaryRef.current = null;
 
     try {
       const info = await loadUrlWaste(blobUrl);
@@ -48,9 +52,17 @@ const WasteCollection = () => {
       const ws = createWasteWebSocket(
         info.video_id,
         (data) => {
-          setSummary(data.summary as WasteAnalysisResult);
-          setIsCompleted(true);
-          setIsAnalyzing(false);
+          const s = data.summary as WasteAnalysisResult;
+          pendingSummaryRef.current = s;
+          // Only show results immediately if video already ended
+          setVideoEnded(prev => {
+            if (prev) {
+              setSummary(s);
+              setIsCompleted(true);
+              setIsAnalyzing(false);
+            }
+            return prev;
+          });
         },
         () => { setError("Erreur WebSocket"); setIsAnalyzing(false); setIsLoading(false); },
         () => {
@@ -85,6 +97,8 @@ const WasteCollection = () => {
     setSummary(null);
     setSelectedVideo("");
     setVideoUrl(null);
+    setVideoEnded(false);
+    pendingSummaryRef.current = null;
     setError(null);
   }, []);
 
@@ -137,10 +151,18 @@ const WasteCollection = () => {
                 <video
                   src={videoUrl}
                   autoPlay
-                  loop
                   muted={muted}
                   crossOrigin="anonymous"
                   style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                  onEnded={() => {
+                    setVideoEnded(true);
+                    // If analysis already finished, show results now
+                    if (pendingSummaryRef.current) {
+                      setSummary(pendingSummaryRef.current);
+                      setIsCompleted(true);
+                      setIsAnalyzing(false);
+                    }
+                  }}
                 />
                 {/* Analyzing overlay */}
                 {isAnalyzing && (

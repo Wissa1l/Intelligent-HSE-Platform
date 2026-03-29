@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Upload, X, Camera, AlertCircle, Download, Copy, Cpu, Trash2, Volume2 } from "lucide-react";
-import { analyzeWasteVideo, type WasteAnalysisResult, type WasteAnalysisResponse } from "@/services/wasteService";
+import { Camera, AlertCircle, Download, Copy, Trash2, Volume2, Square, Loader2, CheckCircle } from "lucide-react";
+import { loadUrlWaste, createWasteWebSocket, type WasteAnalysisResult } from "@/services/wasteService";
 import { listVideos, type BlobVideo } from "@/services/videoBlobService";
 
 const TRUCKS = [
@@ -18,44 +18,92 @@ const RESULT_GROUPS: { label: string; keys: { key: keyof WasteAnalysisResult; la
 
 const WasteCollection = () => {
   const [selectedTruck, setSelectedTruck] = useState("truck-001");
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [blobVideos, setBlobVideos] = useState<BlobVideo[]>([]);
   const [selectedVideo, setSelectedVideo] = useState<string>("");
   const [muted, setMuted] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
-  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [result, setResult] = useState<WasteAnalysisResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isCompleted, setIsCompleted] = useState(false);
+  const [summary, setSummary] = useState<WasteAnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => { listVideos("waste").then(setBlobVideos).catch(() => {}); }, []);
+  useEffect(() => () => { wsRef.current?.close(); }, []);
 
-  const resetState = () => { if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl); setFile(null); setVideoPreviewUrl(null); setResult(null); setError(null); setProgress(0); };
-  const handleFile = (f: File) => {
-    if (!f.type.startsWith("video/")) { setError("Format invalide"); return; }
-    if (f.size > 500 * 1024 * 1024) { setError("Max 500 MB"); return; }
-    if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl);
-    setFile(f); setVideoPreviewUrl(URL.createObjectURL(f)); setResult(null); setError(null);
-  };
-  const handleDrop = useCallback((e: React.DragEvent) => { e.preventDefault(); setIsDragging(false); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }, [videoPreviewUrl]);
-  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; };
-  const analyze = async () => {
-    if (!file) return; setIsAnalyzing(true); setError(null); setResult(null); setProgress(0);
-    progressTimer.current = setInterval(() => { setProgress(p => { if (p >= 90) { clearInterval(progressTimer.current!); return 90; } return p + Math.random() * 7; }); }, 800);
-    try { const r = await analyzeWasteVideo(file); if (progressTimer.current) clearInterval(progressTimer.current); setProgress(100); setResult(r); }
-    catch (e) { if (progressTimer.current) clearInterval(progressTimer.current); setError(e instanceof Error ? e.message : "Erreur"); }
-    finally { setIsAnalyzing(false); }
-  };
-  const copyResults = () => { if (result) navigator.clipboard.writeText(JSON.stringify(result.results.summary, null, 2)); };
-  const downloadResults = () => { if (!result) return; const b = new Blob([JSON.stringify(result.results.summary, null, 2)], { type: "application/json" }); const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href = u; a.download = `analyse_${result.session_id}.json`; a.click(); URL.revokeObjectURL(u); };
+  const startAnalysis = useCallback(async (blobUrl: string) => {
+    setIsLoading(true);
+    setError(null);
+    setSummary(null);
+    setIsCompleted(false);
+    setIsAnalyzing(false);
+    setVideoUrl(blobUrl);
 
-  const summary = result?.results.summary;
-  const statusClass = result ? "live" : isAnalyzing ? "live" : "waiting";
-  const statusText = result ? "TERMINÉ" : isAnalyzing ? "ANALYSE" : "EN ATTENTE";
+    try {
+      const info = await loadUrlWaste(blobUrl);
+      setIsAnalyzing(true);
+      setIsLoading(false);
+
+      const ws = createWasteWebSocket(
+        info.video_id,
+        (data) => {
+          setSummary(data.summary as WasteAnalysisResult);
+          setIsCompleted(true);
+          setIsAnalyzing(false);
+        },
+        () => { setError("Erreur WebSocket"); setIsAnalyzing(false); setIsLoading(false); },
+        () => {
+          setIsAnalyzing(prev => {
+            if (prev) setError("Connexion fermée avant la fin de l'analyse");
+            return false;
+          });
+        },
+      );
+      wsRef.current = ws;
+    } catch (e: any) {
+      setError(e.message || "Erreur");
+      setIsLoading(false);
+      setIsAnalyzing(false);
+    }
+  }, []);
+
+  const handleVideoSelect = useCallback((url: string) => {
+    setSelectedVideo(url);
+    if (url) {
+      wsRef.current?.close();
+      startAnalysis(url);
+    }
+  }, [startAnalysis]);
+
+  const handleReset = useCallback(() => {
+    wsRef.current?.close();
+    wsRef.current = null;
+    setIsAnalyzing(false);
+    setIsLoading(false);
+    setIsCompleted(false);
+    setSummary(null);
+    setSelectedVideo("");
+    setVideoUrl(null);
+    setError(null);
+  }, []);
+
+  const copyResults = () => { if (summary) navigator.clipboard.writeText(JSON.stringify(summary, null, 2)); };
+  const downloadResults = () => {
+    if (!summary) return;
+    const b = new Blob([JSON.stringify(summary, null, 2)], { type: "application/json" });
+    const u = URL.createObjectURL(b);
+    const a = document.createElement("a");
+    a.href = u;
+    a.download = `analyse_waste.json`;
+    a.click();
+    URL.revokeObjectURL(u);
+  };
+
+  const isActive = isLoading || isAnalyzing || isCompleted;
+  const statusClass = isCompleted ? "live" : isAnalyzing ? "live" : isLoading ? "waiting" : "offline";
+  const statusText = isCompleted ? "TERMINÉ" : isAnalyzing ? "ANALYSE" : isLoading ? "CHARGEMENT" : "EN ATTENTE";
+  const selectedInfo = blobVideos.find(v => v.url === selectedVideo);
 
   return (
     <>
@@ -70,8 +118,8 @@ const WasteCollection = () => {
           <div className="video-toolbar">
             <div className="video-toolbar-left">
               <div className="cam-badge">
-                <span className={`dot ${result ? "green" : "offline"}`} />
-                CD — {TRUCKS.find(t => t.id === selectedTruck)?.label ?? "Collecte"}
+                <span className={`dot ${isCompleted ? "green" : isActive ? "green" : "offline"}`} />
+                CD — {selectedInfo?.name ?? TRUCKS.find(t => t.id === selectedTruck)?.label ?? "Collecte"}
               </div>
             </div>
             <div className="video-toolbar-right">
@@ -81,47 +129,49 @@ const WasteCollection = () => {
               </div>
             </div>
           </div>
-          <div
-            className="video-container"
-            onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDrop}
-            style={isDragging ? { borderColor: "var(--accent)" } : undefined}
-          >
+          <div className="video-container">
             <div className="noise" />
-            {videoPreviewUrl ? (
-              <video src={videoPreviewUrl} controls style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-            ) : (
-              <div className="video-placeholder" onClick={() => fileInputRef.current?.click()} style={{ cursor: "pointer" }}>
-                <div className="cam-icon">
-                  <Camera size={24} />
-                </div>
-                <p>Glissez une vidéo ici ou cliquez pour parcourir</p>
-              </div>
-            )}
-            <input ref={fileInputRef} type="file" accept="video/*" onChange={handleUpload} hidden />
-            {isAnalyzing && (
-              <div style={{ position: "absolute", inset: 0, background: "rgba(250,248,245,0.85)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16 }}>
-                <div style={{ width: 280 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--font)", fontSize: 11, color: "var(--text-muted)", marginBottom: 8 }}>
-                    <span>Détection YOLO + IA</span><span>{Math.round(progress)}%</span>
+            {/* Video player — shows the actual blob video */}
+            {videoUrl ? (
+              <>
+                <video
+                  src={videoUrl}
+                  autoPlay
+                  loop
+                  muted={muted}
+                  crossOrigin="anonymous"
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                />
+                {/* Analyzing overlay */}
+                {isAnalyzing && (
+                  <div style={{ position: "absolute", bottom: 12, left: 12, display: "flex", alignItems: "center", gap: 8, background: "rgba(0,0,0,0.7)", borderRadius: 8, padding: "6px 12px" }}>
+                    <Loader2 size={14} style={{ animation: "spin 1s linear infinite", color: "#fff" }} />
+                    <span style={{ fontSize: 12, color: "#fff", fontWeight: 500 }}>Analyse IA en cours...</span>
                   </div>
-                  <div className="occ-track"><div className="occ-fill" style={{ width: `${progress}%` }} /></div>
-                </div>
+                )}
+                {/* Completed badge */}
+                {isCompleted && (
+                  <div style={{ position: "absolute", top: 12, right: 12 }}>
+                    <span className="badge-pill safe" style={{ display: "flex", alignItems: "center", gap: 4 }}><CheckCircle size={12} /> Terminée</span>
+                  </div>
+                )}
+              </>
+            ) : isLoading ? (
+              <div className="video-placeholder">
+                <Loader2 size={32} style={{ animation: "spin 1s linear infinite" }} />
+                <p>Chargement de la vidéo...</p>
+              </div>
+            ) : (
+              <div className="video-placeholder">
+                <div className="cam-icon"><Camera size={24} /></div>
+                <p>Sélectionnez une vidéo pour commencer</p>
               </div>
             )}
           </div>
           <div className="video-footer">
             <div className="video-footer-left">
-              {file && !isAnalyzing && !result && (
-                <button className="btn btn-primary" onClick={analyze}>
-                  <Cpu size={14} /> Analyser
-                </button>
-              )}
-              {(file || result) && !isAnalyzing && (
-                <button className="btn btn-outline btn-sm" onClick={resetState}>
-                  <X size={14} /> Réinitialiser
-                </button>
+              {isActive && (
+                <button className="btn btn-primary" onClick={handleReset}><Square size={14} /> Arrêter</button>
               )}
               {summary && (
                 <>
@@ -131,7 +181,7 @@ const WasteCollection = () => {
               )}
             </div>
             <div className="video-footer-right">
-              {!file && !result && !isAnalyzing && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sélectionnez une vidéo</span>}
+              {!isActive && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sélectionnez une vidéo</span>}
             </div>
           </div>
         </div>
@@ -152,19 +202,8 @@ const WasteCollection = () => {
         </div>
         <div className="panel-section">
           <div className="panel-label">Source vidéo</div>
-          <select className="select-input" value={selectedVideo} onChange={e => {
-            const url = e.target.value;
-            setSelectedVideo(url);
-            if (url) {
-              resetState();
-              const name = blobVideos.find(v => v.url === url)?.name ?? "Vidéo";
-              fetch(url).then(r => r.blob()).then(b => {
-                const f = new File([b], name, { type: "video/mp4" });
-                handleFile(f);
-              }).catch(() => setError("Erreur de chargement"));
-            }
-          }}>
-            <option value="">Choisir une vidéo...</option>
+          <select className="select-input" value={selectedVideo} onChange={e => handleVideoSelect(e.target.value)}>
+            <option value="">{isLoading ? "Chargement..." : "Choisir une vidéo..."}</option>
             {blobVideos.map(v => <option key={v.url} value={v.url}>{v.name}</option>)}
           </select>
         </div>
@@ -177,25 +216,18 @@ const WasteCollection = () => {
         <div className="panel-section">
           <div className="panel-label">Statistiques</div>
           <div className="stats-row">
-            <div className="stat-card green"><div className="val">{summary?.total_bacs ?? 0}</div><div className="label">Bacs détectés</div></div>
-            <div className="stat-card amber"><div className="val">{summary ? Object.values(summary).filter(v => typeof v === "number").reduce((a, b) => a + (b as number), 0) - (summary.total_bacs ?? 0) : 0}</div><div className="label">Classifiés</div></div>
+            <div className="stat-card green">
+              <div className="val">{summary?.total_bacs ?? 0}</div>
+              <div className="label">Bacs détectés</div>
+            </div>
+            <div className="stat-card amber">
+              <div className="val">{summary?.emptying_events ?? 0}</div>
+              <div className="label">Vidages</div>
+            </div>
           </div>
         </div>
         <div className="panel-section">
-          <div className="frames-row"><span className="f-label">Progression</span><span className="f-val">{Math.round(progress)}%</span></div>
-        </div>
-        <div className="panel-section">
-          <div className="panel-label">Configuration</div>
-          <div className="config-row" style={{ marginBottom: 8 }}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            <span>Date</span>
-            <span className="config-val">{selectedDate}</span>
-          </div>
-          <div className="config-row">
-            <Trash2 size={16} />
-            <span>Camion</span>
-            <span className="config-val">{TRUCKS.find(t => t.id === selectedTruck)?.label}</span>
-          </div>
+          <div className="frames-row"><span className="f-label">Statut</span><span className="f-val">{isCompleted ? "Terminé" : isAnalyzing ? "En cours..." : "—"}</span></div>
         </div>
         {summary ? (
           <>

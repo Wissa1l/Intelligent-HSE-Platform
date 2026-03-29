@@ -39,11 +39,7 @@ const ZonesDangereuses = () => {
   const startAnalysis = useCallback(async (blobUrl: string, polygon: number[][]) => {
     setIsLoading(true);
     try {
-      const blob = await (await fetch(blobUrl)).blob();
-      const fileName = blobUrl.split('/').pop() ?? 'video.mp4';
-      const formData = new FormData();
-      formData.append('file', blob, fileName);
-      const res = await fetch(`${API_BASE}/upload`, { method: "POST", body: formData });
+      const res = await fetch(`${API_BASE}/load_url`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: blobUrl }) });
       if (!res.ok) throw new Error(`Erreur: ${res.status}`);
       const info = await res.json();
       videoIdRef.current = info.video_id;

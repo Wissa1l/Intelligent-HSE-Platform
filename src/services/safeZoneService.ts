@@ -109,6 +109,16 @@ export async function uploadSafeZoneVideo(file: File): Promise<UploadVideoRespon
   return parseJsonResponse(response);
 }
 
+export async function loadUrlSafeZoneVideo(url: string): Promise<UploadVideoResponse> {
+  const response = await fetch(`${API_BASE}/load_url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+
+  return parseJsonResponse(response);
+}
+
 export async function startSafeZoneDetection(
   settings: SafeZoneSettings,
   forbiddenZone: SafeZonePoint[],

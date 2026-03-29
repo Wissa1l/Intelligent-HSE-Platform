@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { ShieldCheck, Users, Volume2, Square, Camera } from "lucide-react";
 import { WALKWAY_ZONE_CONFIG } from "@/data/walkwayZones";
 import {
-  uploadSafeZoneVideo,
+  loadUrlSafeZoneVideo,
   startSafeZoneDetection,
   stopSafeZoneDetection,
   createSafeZoneWebSocket,
@@ -31,10 +31,10 @@ const WalkwayDetection = () => {
   const camera = WALKWAY_ZONE_CONFIG[camIdx];
   const isAlerted = intrusion && isActive;
 
-  const startDetection = useCallback(async (file: File) => {
+  const startDetection = useCallback(async (videoUrl: string) => {
     setIsUploading(true); setError(null); setFrame(null); setFrameCount(0); setTotalUnique(0); setInZone(0); setIntrusion(false); setEvents([]);
     try {
-      const up = await uploadSafeZoneVideo(file);
+      const up = await loadUrlSafeZoneVideo(videoUrl);
       const zone = camera.zones[0];
       const res = await startSafeZoneDetection(
         { confidence: 0.35, iou: 0.45, tracker: "bytetrack", seuilMoyenne: 10, seuilEleve: 30, maxPersonsSimul: 3, enableSound: !muted },
@@ -142,9 +142,8 @@ const WalkwayDetection = () => {
             const url = e.target.value;
             setSelectedVideo(url);
             if (url) {
-              const name = blobVideos.find(v => v.url === url)?.name ?? "Vidéo";
-              setFileName(name);
-              fetch(url).then(r => r.blob()).then(b => startDetection(new File([b], name, { type: "video/mp4" }))).catch(() => setError("Erreur de chargement"));
+              setFileName(blobVideos.find(v => v.url === url)?.name ?? "Vidéo");
+              startDetection(url);
             }
           }}>
             <option value="">Choisir une vidéo...</option>

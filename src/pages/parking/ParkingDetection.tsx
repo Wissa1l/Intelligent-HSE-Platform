@@ -1,20 +1,30 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Square, Volume2, AlertTriangle, Camera } from "lucide-react";
+import { Square, Volume2, AlertTriangle, Camera, Loader2, CheckCircle } from "lucide-react";
 import { PARKING_CONFIG } from "@/data/parkingSpots";
-import { detectParkingOccupancy, type SpotDetection } from "@/services/parkingService";
+import type { SpotDetection } from "@/services/parkingService";
 import { listVideos, type BlobVideo } from "@/services/videoBlobService";
+import { API_CONFIG } from "@/config/api";
+
+const API_BASE = API_CONFIG.parking.baseUrl;
+const WS_BASE = API_BASE.replace(/^http/, "ws");
 
 const ParkingDetection = () => {
   const [camIdx, setCamIdx] = useState(0);
   const [muted, setMuted] = useState(false);
-  const [isActive, setIsActive] = useState(false);
-  const [fileName, setFileName] = useState<string | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isCompleted, setIsCompleted] = useState(false);
   const [spots, setSpots] = useState<SpotDetection[]>([]);
   const [blobVideos, setBlobVideos] = useState<BlobVideo[]>([]);
   const [selectedVideo, setSelectedVideo] = useState<string>("");
+  const [currentFrame, setCurrentFrame] = useState<string | null>(null);
+  const [frameNumber, setFrameNumber] = useState(0);
+  const [totalFrames, setTotalFrames] = useState(0);
+  const [fps, setFps] = useState(0);
 
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const interval = useRef<ReturnType<typeof setInterval> | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const videoIdRef = useRef<string | null>(null);
+
   const camera = PARKING_CONFIG[camIdx];
   const spotIds = camera?.spots.map(s => s.id) ?? [];
   const has = spots.length > 0;
@@ -23,36 +33,68 @@ const ParkingDetection = () => {
   const isAlerted = spots.some(s => !!s.alert);
   const pct = camera?.spots.length && has ? Math.round((occupied / camera.spots.length) * 100) : 0;
   const byId = spots.reduce<Record<string, SpotDetection>>((a, d) => { a[d.spotId] = d; return a; }, {});
-
-  const detect = useCallback(async () => {
-    if (!videoRef.current || videoRef.current.paused || !camera) return;
-    const c = document.createElement("canvas"); c.width = videoRef.current.videoWidth || 640; c.height = videoRef.current.videoHeight || 360;
-    c.getContext("2d")?.drawImage(videoRef.current, 0, 0, c.width, c.height);
-    c.toBlob(async (blob) => { if (!blob) return; try { setSpots((await detectParkingOccupancy(blob, camera.id, spotIds)).spots); } catch {} }, "image/jpeg", 0.85);
-  }, [camera, spotIds]);
-
-  const stop = useCallback(() => {
-    if (videoRef.current?.srcObject) { (videoRef.current.srcObject as MediaStream).getTracks().forEach(t => t.stop()); videoRef.current.srcObject = null; }
-    if (videoRef.current?.src) { URL.revokeObjectURL(videoRef.current.src); videoRef.current.src = ""; }
-    if (interval.current) { clearInterval(interval.current); interval.current = null; }
-    setIsActive(false); setFileName(null);
-    // Keep spots so results remain visible after stop
-  }, []);
-
-  const loadVideo = useCallback((src: string, label: string) => {
-    if (interval.current) { clearInterval(interval.current); interval.current = null; }
-    if (!videoRef.current) return;
-    setIsActive(true); setFileName(label);
-    const v = videoRef.current; v.src = src; v.muted = true; v.load();
-    v.onloadeddata = () => { v.play().then(() => { interval.current = setInterval(detect, 1000); }).catch(() => {}); };
-  }, [detect]);
+  const progress = totalFrames > 0 ? (frameNumber / totalFrames) * 100 : 0;
 
   useEffect(() => { listVideos("parking").then(setBlobVideos).catch(() => {}); }, []);
-  useEffect(() => { stop(); }, [camIdx, stop]);
-  useEffect(() => () => stop(), [stop]);
+  useEffect(() => () => { wsRef.current?.close(); }, []);
 
-  const statusClass = isActive ? (isAlerted ? "alert" : "active") : "offline";
-  const statusText = isActive ? (isAlerted ? "Alerte" : (fileName || "Live")) : "Offline";
+  const startAnalysis = useCallback(async (blobUrl: string, spotIdsToSend: string[]) => {
+    setIsLoading(true);
+    try {
+      const blob = await (await fetch(blobUrl)).blob();
+      const fileName = blobUrl.split("/").pop() ?? "video.mp4";
+      const formData = new FormData();
+      formData.append("file", blob, fileName);
+      const res = await fetch(`${API_BASE}/upload`, { method: "POST", body: formData });
+      if (!res.ok) throw new Error(`Erreur: ${res.status}`);
+      const info = await res.json();
+      videoIdRef.current = info.video_id;
+      setTotalFrames(info.total_frames);
+      setFps(info.fps);
+      setCurrentFrame(null); setFrameNumber(0); setIsCompleted(false); setSpots([]);
+      setIsStreaming(true);
+
+      const ws = new WebSocket(`${WS_BASE}/ws/${info.video_id}`);
+      wsRef.current = ws;
+      ws.onopen = () => ws.send(JSON.stringify({ type: "set_config", spot_ids: spotIdsToSend }));
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.type === "frame") {
+          setCurrentFrame(data.frame);
+          setFrameNumber(data.frame_number);
+          if (data.fps) setFps(data.fps);
+          if (data.spots) setSpots(data.spots);
+        } else if (data.type === "completed") {
+          setIsCompleted(true);
+          wsRef.current = null;
+        }
+      };
+      ws.onerror = () => {};
+      ws.onclose = () => { wsRef.current = null; };
+    } catch {
+      alert("Erreur lors du chargement de la vidéo.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const handleVideoSelect = useCallback((url: string) => {
+    setSelectedVideo(url);
+    if (url) {
+      wsRef.current?.close();
+      startAnalysis(url, PARKING_CONFIG[camIdx]?.spots.map(s => s.id) ?? []);
+    }
+  }, [camIdx, startAnalysis]);
+
+  const handleReset = useCallback(() => {
+    wsRef.current?.close(); wsRef.current = null;
+    setIsStreaming(false); setSelectedVideo(""); setCurrentFrame(null);
+    setFrameNumber(0); setTotalFrames(0); setFps(0); setIsCompleted(false); setSpots([]);
+    videoIdRef.current = null;
+  }, []);
+
+  const statusClass = isStreaming ? (isAlerted ? "alert" : "active") : isLoading ? "waiting" : "offline";
+  const statusText = isStreaming ? (isCompleted ? "TERMINÉ" : "ANALYSE") : isLoading ? "CHARGEMENT" : "Offline";
 
   const freeSpots = (camera?.spots ?? []).filter(s => has ? byId[s.id] && !byId[s.id].occupied : true);
   const occupiedSpots = (camera?.spots ?? []).filter(s => has && byId[s.id]?.occupied);
@@ -70,7 +112,7 @@ const ParkingDetection = () => {
           <div className="video-toolbar">
             <div className="video-toolbar-left">
               <div className="cam-badge">
-                <span className={`dot ${isActive ? "green" : "offline"}`} />
+                <span className={`dot ${isStreaming ? "green" : "offline"}`} />
                 {camera?.id} — {camera?.name}
               </div>
             </div>
@@ -83,20 +125,48 @@ const ParkingDetection = () => {
           </div>
           <div className="video-container">
             <div className="noise" />
-            <video ref={videoRef} crossOrigin="anonymous" autoPlay playsInline controls muted={muted} style={{ width: "100%", height: "100%", objectFit: "cover", display: isActive ? "block" : "none" }} />
-            {!isActive && (
+            {!isStreaming && !isLoading && (
               <div className="video-placeholder">
                 <div className="cam-icon"><Camera size={24} /></div>
                 <p>Sélectionnez une vidéo pour démarrer</p>
               </div>
             )}
+            {isLoading && (
+              <div className="video-placeholder">
+                <Loader2 size={32} style={{ animation: "spin 1s linear infinite" }} />
+                <p>Chargement de la vidéo...</p>
+              </div>
+            )}
+            {isStreaming && (
+              <>
+                {currentFrame ? (
+                  <img
+                    src={currentFrame.startsWith("data:") ? currentFrame : `data:image/jpeg;base64,${currentFrame}`}
+                    alt="Flux"
+                    style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                  />
+                ) : (
+                  <div className="video-placeholder">
+                    <Loader2 size={32} style={{ animation: "spin 1s linear infinite" }} />
+                    <p>Initialisation...</p>
+                  </div>
+                )}
+                {isCompleted && (
+                  <div style={{ position: "absolute", top: 12, right: 12 }}>
+                    <span className="badge-pill safe" style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                      <CheckCircle size={12} /> Terminée
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
           </div>
           <div className="video-footer">
             <div className="video-footer-left">
-              {isActive && <button className="btn btn-primary" onClick={stop}><Square size={14} /> Arrêter</button>}
+              {isStreaming && <button className="btn btn-primary" onClick={handleReset}><Square size={14} /> Arrêter</button>}
             </div>
             <div className="video-footer-right">
-              {!isActive && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sélectionnez une vidéo</span>}
+              {!isStreaming && !isLoading && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sélectionnez une vidéo</span>}
             </div>
           </div>
         </div>
@@ -114,8 +184,8 @@ const ParkingDetection = () => {
         {/* Video source selector */}
         <div className="panel-section">
           <span className="panel-label">Source vidéo</span>
-          <select className="select-input" value={selectedVideo} onChange={e => { const url = e.target.value; setSelectedVideo(url); if (url) { stop(); loadVideo(url, blobVideos.find(v => v.url === url)?.name ?? "Vidéo"); } }}>
-            <option value="">Choisir une vidéo...</option>
+          <select className="select-input" value={selectedVideo} onChange={e => handleVideoSelect(e.target.value)}>
+            <option value="">{isLoading ? "Chargement..." : "Choisir une vidéo..."}</option>
             {blobVideos.map(v => <option key={v.url} value={v.url}>{v.name}</option>)}
           </select>
         </div>
@@ -146,6 +216,11 @@ const ParkingDetection = () => {
         {/* Occupancy bar */}
         <div className="panel-section">
           <div className="frames-row"><span className="f-label">Taux d'occupation</span><span className="f-val">{has ? `${pct}%` : "0%"}</span></div>
+        </div>
+
+        {/* Progress */}
+        <div className="panel-section">
+          <div className="frames-row"><span className="f-label">Progression</span><span className="f-val">{Math.round(progress)}%</span></div>
         </div>
 
         {/* Parking grid — free spots */}

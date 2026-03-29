@@ -1,8 +1,12 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Square, Volume2, AlertTriangle, Camera } from "lucide-react";
-import { detectEPI } from "@/lib/epiDetectionApi";
+import { Square, Volume2, AlertTriangle, Camera, Loader2, CheckCircle } from "lucide-react";
 import { listVideos, type BlobVideo } from "@/services/videoBlobService";
+import { API_CONFIG } from "@/config/api";
+import { playAlarm } from "@/utils/sound";
 import WorkerCards, { NO_CLASS_MAP, type WorkerDetection } from "./components/Workerscards";
+
+const API_BASE = API_CONFIG.epi.baseUrl;
+const WS_BASE = API_BASE.replace(/^http/, "ws");
 
 export const MODEL_CLASSES = {
   HARDHAT: "Hardhat", NO_HARDHAT: "NO-Hardhat",
@@ -41,47 +45,95 @@ const EpiDetection = () => {
   const [selectedVideo, setSelectedVideo] = useState<string>("");
   const [selectedEpis, setSelectedEpis] = useState<string[]>([...EPI_CLASSES]);
   const [muted, setMuted] = useState(false);
-  const [isActive, setIsActive] = useState(false);
-  const [fileName, setFileName] = useState<string | null>(null);
   const [workers, setWorkers] = useState<WorkerDetection[]>([]);
   const [frameCount, setFrameCount] = useState(0);
   const [epiDropdownOpen, setEpiDropdownOpen] = useState(false);
 
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const interval = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [currentFrame, setCurrentFrame] = useState<string | null>(null);
+  const [isCompleted, setIsCompleted] = useState(false);
+  const [totalFrames, setTotalFrames] = useState(0);
+  const [fps, setFps] = useState(0);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const videoIdRef = useRef<string | null>(null);
+  const isMutedRef = useRef(false);
+  const selectedEpisRef = useRef<string[]>(selectedEpis);
+
   const nonCompliant = workers.filter(w => w.missingEpis.length > 0);
   const isAlerted = nonCompliant.length > 0;
 
+  useEffect(() => { isMutedRef.current = muted; }, [muted]);
+  useEffect(() => { selectedEpisRef.current = selectedEpis; }, [selectedEpis]);
+  useEffect(() => () => { wsRef.current?.close(); }, []);
   useEffect(() => { listVideos("epi").then(setBlobVideos).catch(() => {}); }, []);
 
-  const detect = useCallback(async () => {
-    if (!videoRef.current || videoRef.current.paused) return;
-    const c = document.createElement("canvas"); c.width = videoRef.current.videoWidth || 640; c.height = videoRef.current.videoHeight || 360;
-    c.getContext("2d")?.drawImage(videoRef.current, 0, 0, c.width, c.height);
-    c.toBlob(async (blob) => { if (!blob) return; try { const r = await detectEPI(blob, "EPI-01", selectedEpis); setWorkers(groupDetections(r.detections || [], selectedEpis)); setFrameCount(prev => prev + 1); } catch {} }, "image/jpeg", 0.85);
-  }, [selectedEpis]);
+  const startAnalysis = useCallback(async (blobUrl: string) => {
+    setIsLoading(true);
+    try {
+      const blob = await (await fetch(blobUrl)).blob();
+      const fileName = blobUrl.split("/").pop() ?? "video.mp4";
+      const formData = new FormData();
+      formData.append("file", blob, fileName);
+      const res = await fetch(`${API_BASE}/upload`, { method: "POST", body: formData });
+      if (!res.ok) throw new Error(`Erreur: ${res.status}`);
+      const info = await res.json();
+      videoIdRef.current = info.video_id;
+      setTotalFrames(info.total_frames);
+      setFps(info.fps);
+      setCurrentFrame(null); setFrameCount(0); setIsCompleted(false); setWorkers([]);
+      setIsStreaming(true);
 
-  const stop = useCallback(() => {
-    if (videoRef.current?.srcObject) { (videoRef.current.srcObject as MediaStream).getTracks().forEach(t => t.stop()); videoRef.current.srcObject = null; }
-    if (videoRef.current?.src) { URL.revokeObjectURL(videoRef.current.src); videoRef.current.src = ""; }
-    if (interval.current) { clearInterval(interval.current); interval.current = null; }
-    setIsActive(false); setFileName(null);
-    // Keep workers and frameCount so results remain visible after stop
+      const ws = new WebSocket(`${WS_BASE}/ws/${info.video_id}`);
+      wsRef.current = ws;
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.type === "frame") {
+          setCurrentFrame(data.frame);
+          setFrameCount(data.frame_number);
+          if (data.fps) setFps(data.fps);
+          if (data.detections) {
+            const grouped = groupDetections(data.detections, selectedEpisRef.current);
+            setWorkers(grouped);
+            const nc = grouped.filter(w => w.missingEpis.length > 0);
+            if (nc.length > 0 && !isMutedRef.current) {
+              playAlarm("warning");
+            }
+          }
+        } else if (data.type === "completed") {
+          setIsCompleted(true);
+          wsRef.current = null;
+        }
+      };
+      ws.onerror = () => {};
+      ws.onclose = () => { wsRef.current = null; };
+    } catch {
+      alert("Erreur lors du chargement de la vidéo.");
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
-  const loadVideo = useCallback((src: string, label: string) => {
-    if (interval.current) { clearInterval(interval.current); interval.current = null; }
-    if (!videoRef.current) return;
-    setIsActive(true); setFileName(label);
-    const v = videoRef.current; v.src = src; v.muted = true; v.load();
-    v.onloadeddata = () => { v.play().then(() => { interval.current = setInterval(detect, 500); }).catch(() => {}); };
-  }, [detect]);
+  const handleVideoSelect = useCallback((url: string) => {
+    setSelectedVideo(url);
+    if (url) {
+      wsRef.current?.close();
+      startAnalysis(url);
+    }
+  }, [startAnalysis]);
 
+  const handleReset = useCallback(() => {
+    wsRef.current?.close(); wsRef.current = null;
+    setIsStreaming(false); setSelectedVideo(""); setCurrentFrame(null);
+    setFrameCount(0); setTotalFrames(0); setFps(0); setIsCompleted(false);
+    setWorkers([]);
+    videoIdRef.current = null;
+  }, []);
 
-  useEffect(() => () => stop(), [stop]);
-
-  const statusClass = isActive ? (isAlerted ? "alert" : "active") : "offline";
-  const statusText = isActive ? (isAlerted ? "Alerte" : (fileName || "Live")) : "Offline";
+  const progress = totalFrames > 0 ? (frameCount / totalFrames) * 100 : 0;
+  const statusClass = isStreaming ? (isAlerted ? "alert" : "live") : isLoading ? "waiting" : "offline";
+  const statusText = isStreaming ? (isCompleted ? "TERMINÉ" : "ANALYSE") : isLoading ? "CHARGEMENT" : "EN ATTENTE";
 
   return (
     <>
@@ -96,7 +148,7 @@ const EpiDetection = () => {
           <div className="video-toolbar">
             <div className="video-toolbar-left">
               <div className="cam-badge">
-                <span className={`dot ${isActive ? "green" : "offline"}`} />
+                <span className={`dot ${isStreaming ? "green" : "offline"}`} />
                 EPI — Surveillance chantier
               </div>
             </div>
@@ -109,20 +161,38 @@ const EpiDetection = () => {
           </div>
           <div className="video-container">
             <div className="noise" />
-            <video ref={videoRef} crossOrigin="anonymous" autoPlay playsInline controls muted={muted} style={{ width: "100%", height: "100%", objectFit: "cover", display: isActive ? "block" : "none" }} />
-            {!isActive && (
+            {!isStreaming && !isLoading && (
               <div className="video-placeholder">
                 <div className="cam-icon"><Camera size={24} /></div>
                 <p>Sélectionnez une vidéo pour commencer</p>
               </div>
             )}
+            {isLoading && (
+              <div className="video-placeholder"><Loader2 size={32} style={{ animation: "spin 1s linear infinite" }} /><p>Chargement de la vidéo...</p></div>
+            )}
+            {isStreaming && (
+              <>
+                {currentFrame ? (
+                  <img src={currentFrame.startsWith("data:") ? currentFrame : `data:image/jpeg;base64,${currentFrame}`} alt="Flux" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                ) : (
+                  <div className="video-placeholder"><Loader2 size={32} style={{ animation: "spin 1s linear infinite" }} /><p>Initialisation...</p></div>
+                )}
+                {isCompleted && (
+                  <div style={{ position: "absolute", top: 12, right: 12 }}>
+                    <span className="badge-pill safe" style={{ display: "flex", alignItems: "center", gap: 4 }}><CheckCircle size={12} /> Terminée</span>
+                  </div>
+                )}
+              </>
+            )}
           </div>
           <div className="video-footer">
             <div className="video-footer-left">
-              {isActive && <button className="btn btn-primary" onClick={stop}><Square size={14} /> Arrêter</button>}
+              {isStreaming && (
+                <button className="btn btn-primary" onClick={handleReset}><Square size={14} /> Arrêter</button>
+              )}
             </div>
             <div className="video-footer-right">
-              {!isActive && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sélectionnez une vidéo</span>}
+              {!isStreaming && !isLoading && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sélectionnez une vidéo</span>}
             </div>
           </div>
         </div>
@@ -140,8 +210,8 @@ const EpiDetection = () => {
         {/* Source selector */}
         <div className="panel-section">
           <span className="panel-label">Source vidéo</span>
-          <select className="select-input" value={selectedVideo} onChange={e => { const url = e.target.value; setSelectedVideo(url); if (url) { stop(); loadVideo(url, blobVideos.find(v => v.url === url)?.name ?? "Vidéo"); } }}>
-            <option value="">Choisir une vidéo...</option>
+          <select className="select-input" value={selectedVideo} onChange={e => handleVideoSelect(e.target.value)}>
+            <option value="">{isLoading ? "Chargement..." : "Choisir une vidéo..."}</option>
             {blobVideos.map(v => <option key={v.url} value={v.url}>{v.name}</option>)}
           </select>
         </div>
@@ -170,19 +240,20 @@ const EpiDetection = () => {
           <span className="panel-label">Statistiques</span>
           <div className="stats-row">
             <div className="stat-card green">
-              <div className="val">{isActive ? workers.length : 0}</div>
+              <div className="val">{isStreaming ? workers.length : 0}</div>
               <div className="label">Travailleurs</div>
             </div>
             <div className="stat-card red">
-              <div className="val">{isActive ? nonCompliant.length : 0}</div>
+              <div className="val">{isStreaming ? nonCompliant.length : 0}</div>
               <div className="label">Non-conformes</div>
             </div>
           </div>
         </div>
 
-        {/* Frames count */}
+        {/* Frames / progression */}
         <div className="panel-section">
-          <div className="frames-row"><span className="f-label">Frames analysées</span><span className="f-val">{isActive ? frameCount : 0}</span></div>
+          <div className="frames-row"><span className="f-label">Frames analysées</span><span className="f-val">{isStreaming ? frameCount : 0}</span></div>
+          <div className="frames-row"><span className="f-label">Progression</span><span className="f-val">{Math.round(progress)}%</span></div>
         </div>
 
         {/* Workers list */}

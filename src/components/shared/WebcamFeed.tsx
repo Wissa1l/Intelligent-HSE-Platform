@@ -28,9 +28,7 @@ const DEFAULT_WATCHED_EPIS = ["Hardhat", "Mask", "Safety Vest"];
 // Vidéos pré-déposées dans public/Video_test/
 // Ne mettre que le nom du fichier — le chemin /Video_test/ est ajouté dans handlePreloadedVideo
 const PRELOADED_VIDEOS = [
-  { fileName: "video1_.mp4", label: "Vidéo 1" },
-  { fileName: "video2_.mp4", label: "Vidéo 2" },
-  { fileName: "video3.mp4",  label: "Vidéo 3" },
+  { fileName: "parking_demo.mp4", label: "Démo parking" },
 ];
 
 function groupDetections(
@@ -198,8 +196,8 @@ const WebcamFeed = ({ isAlerted, cameraId, watchedEpis, onDetection }: WebcamFee
   // Déclaré APRÈS stopCamera et runDetection pour éviter le ReferenceError
   const handlePreloadedVideo = useCallback((fileName: string, label: string) => {
     stopCamera();
-    // Les vidéos sont dans public/Video_test/ → servi à /Video_test/<fichier>
-    const url = `/Video_test/${fileName}`;
+    // Les vidéos sont dans public/videos/ → servi à /videos/<fichier>
+    const url = `/videos/${fileName}`;
     if (videoRef.current) {
       videoRef.current.srcObject = null;
       videoRef.current.src = url;

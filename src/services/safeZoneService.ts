@@ -37,6 +37,12 @@ export interface SafeZoneDetectionResult {
     gravity: string;
     duration: number;
   }>;
+  playback_state?: string;
+  total_frames?: number;
+  current_frame_index?: number;
+  current_time_sec?: number;
+  duration_sec?: number;
+  progress?: number;
   frame_image?: string | null;
   error?: string;
 }
@@ -64,6 +70,20 @@ export interface SafeZoneSessionSummary extends SafeZoneStopResponse {
   frame_file_path?: string;
   log_file_path?: string;
   video_recording_error?: string;
+}
+
+export interface SafeZonePlaybackStatus {
+  session_id: string;
+  status: string;
+  frame_count?: number;
+  stats?: SafeZoneSessionStats;
+  playback_state?: string;
+  fps?: number | null;
+  total_frames?: number | null;
+  current_frame_index?: number | null;
+  current_time_sec?: number | null;
+  duration_sec?: number | null;
+  progress?: number | null;
 }
 
 interface UploadVideoResponse {
@@ -159,6 +179,37 @@ export async function stopSafeZoneDetection(sessionId: string): Promise<SafeZone
 
 export async function getSafeZoneSessionStats(sessionId: string): Promise<SafeZoneSessionSummary> {
   const response = await fetch(`${API_BASE}/stats/${sessionId}`);
+  return parseJsonResponse(response);
+}
+
+export async function getSafeZonePlaybackStatus(sessionId: string): Promise<SafeZonePlaybackStatus> {
+  const response = await fetch(`${API_BASE}/detect/status/${sessionId}`);
+  return parseJsonResponse(response);
+}
+
+export async function pauseSafeZoneDetection(sessionId: string): Promise<SafeZonePlaybackStatus> {
+  const response = await fetch(`${API_BASE}/detect/pause/${sessionId}`, {
+    method: "POST",
+  });
+  return parseJsonResponse(response);
+}
+
+export async function resumeSafeZoneDetection(sessionId: string): Promise<SafeZonePlaybackStatus> {
+  const response = await fetch(`${API_BASE}/detect/resume/${sessionId}`, {
+    method: "POST",
+  });
+  return parseJsonResponse(response);
+}
+
+export async function seekSafeZoneDetection(
+  sessionId: string,
+  payload: { frame_number?: number; time_sec?: number; progress?: number },
+): Promise<SafeZonePlaybackStatus> {
+  const response = await fetch(`${API_BASE}/detect/seek/${sessionId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
   return parseJsonResponse(response);
 }
 

@@ -282,8 +282,6 @@ const WalkwayDetection = () => {
       if (pendingPauseRef.current) {
         await pendingPauseRef.current;
       }
-      wsRef.current?.close();
-      wsRef.current = null;
       const status = await seekSafeZoneDetection(activeSessionId, { progress: nextProgress });
       if (seekRequestIdRef.current !== requestId) return;
       setPlaybackState((status.playback_state as "playing" | "paused") || playbackState);
@@ -295,7 +293,9 @@ const WalkwayDetection = () => {
       setSliderProgress(resolvedProgress);
       setSliderUiProgress(resolvedProgress);
       setIsActive(true);
-      openDetectionSocket(activeSessionId, currentRunIdRef.current);
+      if (!wsRef.current || wsRef.current.readyState === WebSocket.CLOSED) {
+        openDetectionSocket(activeSessionId, currentRunIdRef.current);
+      }
       if (wasPlayingBeforeSeekRef.current) {
         const resumed = await resumeSafeZoneDetection(activeSessionId);
         if (seekRequestIdRef.current !== requestId) return;
@@ -316,8 +316,6 @@ const WalkwayDetection = () => {
     setIsSeeking(true);
     const activeSessionId = sessionIdRef.current ?? sessionId;
     wasPlayingBeforeSeekRef.current = playbackButtonState === "playing";
-    wsRef.current?.close();
-    wsRef.current = null;
     if (activeSessionId && playbackButtonState === "playing") {
       pendingPauseRef.current = pauseSafeZoneDetection(activeSessionId)
         .then((paused) => {

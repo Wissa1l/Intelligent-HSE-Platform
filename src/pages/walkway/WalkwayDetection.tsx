@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, type ChangeEvent, type PointerEvent } from "react";
 import { ShieldCheck, Users, Volume2, Camera, Play, Pause } from "lucide-react";
 import { WALKWAY_ZONE_CONFIG } from "@/data/walkwayZones";
 import { ZoneOverlay } from "./components/ZoneOverlay";
@@ -34,13 +34,77 @@ const WalkwayDetection = () => {
   const [playbackState, setPlaybackState] = useState<"playing" | "paused">("playing");
   const [totalFrames, setTotalFrames] = useState(0);
   const [currentFrameIndex, setCurrentFrameIndex] = useState(0);
+  const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [durationSec, setDurationSec] = useState(0);
   const [sliderProgress, setSliderProgress] = useState(0);
+  const [sliderUiProgress, setSliderUiProgress] = useState(0);
   const [isSeeking, setIsSeeking] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const currentRunIdRef = useRef(0);
   const isMutedRef = useRef(muted);
+  const isSeekingRef = useRef(false);
+  const durationSecRef = useRef(0);
+  const seekRequestIdRef = useRef(0);
+  const pendingPauseRef = useRef<Promise<void> | null>(null);
+  const wasPlayingBeforeSeekRef = useRef(false);
+
+  const openDetectionSocket = useCallback((activeSessionId: string, runId: number) => {
+    wsRef.current?.close();
+    wsRef.current = createSafeZoneWebSocket(
+      activeSessionId,
+      (d: SafeZoneDetectionResult) => {
+        if (currentRunIdRef.current !== runId) return;
+        if (d.frame_image) setFrame(d.frame_image);
+        setFrameCount(d.frame_number);
+        setTotalUnique(d.total_unique);
+        setInZone(d.in_zone_now);
+        setIntrusion(d.intrusion_detected);
+        setEvents(d.gravity_events || []);
+        setPlaybackState((d.playback_state as "playing" | "paused") || "playing");
+        setTotalFrames(d.total_frames || 0);
+        setCurrentFrameIndex(d.current_frame_index || 0);
+        setCurrentTimeSec(d.current_time_sec || 0);
+        setDurationSec(d.duration_sec || 0);
+        const reachedEnd =
+          (typeof d.progress === "number" && d.progress >= 0.999) ||
+          ((d.total_frames || 0) > 0 && (d.current_frame_index || 0) >= Math.max((d.total_frames || 0) - 1, 0));
+        if (!isSeekingRef.current) {
+          const nextProgress = reachedEnd ? 1 : typeof d.progress === "number" ? d.progress : 0;
+          setSliderProgress(nextProgress);
+          setSliderUiProgress(nextProgress);
+        }
+        if (reachedEnd) {
+          if (d.duration_sec) {
+            setCurrentTimeSec(d.duration_sec);
+          }
+          setPlaybackState("paused");
+        }
+        if (d.intrusion_detected && !isMutedRef.current) {
+          playAlarm("critical");
+        }
+      },
+      () => {
+        if (currentRunIdRef.current !== runId) return;
+        wsRef.current = null;
+        setPlaybackState("paused");
+        setError("Erreur WebSocket");
+        setIsActive(false);
+        setIsUploading(false);
+      },
+      () => {
+        if (currentRunIdRef.current !== runId) return;
+        wsRef.current = null;
+        if (!isSeekingRef.current && durationSecRef.current > 0) {
+          setSliderProgress(1);
+          setSliderUiProgress(1);
+          setCurrentTimeSec(durationSecRef.current);
+        }
+        setPlaybackState("paused");
+        setIsActive(false);
+      },
+    );
+  }, []);
 
   const camera = WALKWAY_ZONE_CONFIG[camIdx];
   const isAlerted = intrusion && isActive;
@@ -49,6 +113,13 @@ const WalkwayDetection = () => {
     (totalFrames > 0 && currentFrameIndex >= Math.max(totalFrames - 1, 0)) ||
     sliderProgress >= 0.999;
   const playbackButtonState = isPlaybackEnded ? "paused" : playbackState;
+  const displayedCurrentTimeSec =
+    isSeeking && durationSec > 0 ? sliderUiProgress * durationSec : currentTimeSec;
+  const displayedSliderProgress = isSeeking
+    ? sliderUiProgress
+    : durationSec > 0
+      ? Math.min(currentTimeSec / durationSec, 1)
+      : sliderProgress;
 
   const resetViewState = useCallback(() => {
     setFrame(null);
@@ -60,8 +131,10 @@ const WalkwayDetection = () => {
     setPlaybackState("playing");
     setTotalFrames(0);
     setCurrentFrameIndex(0);
+    setCurrentTimeSec(0);
     setDurationSec(0);
     setSliderProgress(0);
+    setSliderUiProgress(0);
     setIsSeeking(false);
   }, []);
 
@@ -129,53 +202,14 @@ const WalkwayDetection = () => {
       setIsActive(true);
       setIsUploading(false);
 
-      wsRef.current = createSafeZoneWebSocket(
-        res.session_id,
-        (d: SafeZoneDetectionResult) => {
-          if (currentRunIdRef.current !== runId) return;
-          if (d.frame_image) setFrame(d.frame_image);
-          setFrameCount(d.frame_number);
-          setTotalUnique(d.total_unique);
-          setInZone(d.in_zone_now);
-          setIntrusion(d.intrusion_detected);
-          setEvents(d.gravity_events || []);
-          setPlaybackState((d.playback_state as "playing" | "paused") || "playing");
-          setTotalFrames(d.total_frames || 0);
-          setCurrentFrameIndex(d.current_frame_index || 0);
-          setDurationSec(d.duration_sec || 0);
-          if (!isSeeking) {
-            setSliderProgress(typeof d.progress === "number" ? d.progress : 0);
-          }
-          if (
-            (typeof d.progress === "number" && d.progress >= 0.999) ||
-            ((d.total_frames || 0) > 0 && (d.current_frame_index || 0) >= Math.max((d.total_frames || 0) - 1, 0))
-          ) {
-            setPlaybackState("paused");
-          }
-          if (d.intrusion_detected && !isMutedRef.current) {
-            playAlarm("critical");
-          }
-        },
-        () => {
-          if (currentRunIdRef.current !== runId) return;
-          setPlaybackState("paused");
-          setError("Erreur WebSocket");
-          setIsActive(false);
-          setIsUploading(false);
-        },
-        () => {
-          if (currentRunIdRef.current !== runId) return;
-          setPlaybackState("paused");
-          setIsActive(false);
-        },
-      );
+      openDetectionSocket(res.session_id, runId);
     } catch (e: any) {
       if (currentRunIdRef.current !== runId) return;
       setError(e.message || "Erreur");
       setIsUploading(false);
       setIsActive(false);
     }
-  }, [isSeeking, muted, resetViewState]);
+  }, [muted, openDetectionSocket, resetViewState]);
 
   useEffect(() => () => {
     wsRef.current?.close();
@@ -189,6 +223,14 @@ const WalkwayDetection = () => {
   useEffect(() => {
     isMutedRef.current = muted;
   }, [muted]);
+
+  useEffect(() => {
+    isSeekingRef.current = isSeeking;
+  }, [isSeeking]);
+
+  useEffect(() => {
+    durationSecRef.current = durationSec;
+  }, [durationSec]);
 
   const handleVideoSelect = useCallback(async (url: string) => {
     setSelectedVideo(url);
@@ -216,6 +258,10 @@ const WalkwayDetection = () => {
       if (playbackButtonState === "paused") {
         const status = await resumeSafeZoneDetection(activeSessionId);
         setPlaybackState((status.playback_state as "playing" | "paused") || "playing");
+        setIsActive(true);
+        if (!wsRef.current || wsRef.current.readyState === WebSocket.CLOSED) {
+          openDetectionSocket(activeSessionId, currentRunIdRef.current);
+        }
       } else {
         const status = await pauseSafeZoneDetection(activeSessionId);
         setPlaybackState((status.playback_state as "playing" | "paused") || "paused");
@@ -223,25 +269,77 @@ const WalkwayDetection = () => {
     } catch (e: any) {
       setError(e.message || "Impossible de controler la lecture");
     }
-  }, [playbackButtonState, sessionId]);
+  }, [openDetectionSocket, playbackButtonState, sessionId]);
 
   const commitSeek = useCallback(async (nextProgress: number) => {
     const activeSessionId = sessionIdRef.current ?? sessionId;
     if (!activeSessionId) return;
 
+    const requestId = seekRequestIdRef.current + 1;
+    seekRequestIdRef.current = requestId;
+
     try {
+      if (pendingPauseRef.current) {
+        await pendingPauseRef.current;
+      }
       const status = await seekSafeZoneDetection(activeSessionId, { progress: nextProgress });
+      if (seekRequestIdRef.current !== requestId) return;
       setPlaybackState((status.playback_state as "playing" | "paused") || playbackState);
       setTotalFrames(status.total_frames || 0);
       setCurrentFrameIndex(status.current_frame_index || 0);
+      setCurrentTimeSec(status.current_time_sec || 0);
       setDurationSec(status.duration_sec || 0);
-      setSliderProgress(typeof status.progress === "number" ? status.progress : nextProgress);
+      const resolvedProgress = typeof status.progress === "number" ? status.progress : nextProgress;
+      setSliderProgress(resolvedProgress);
+      setSliderUiProgress(resolvedProgress);
+      setIsActive(true);
+      if (!wsRef.current || wsRef.current.readyState === WebSocket.CLOSED) {
+        openDetectionSocket(activeSessionId, currentRunIdRef.current);
+      }
+      if (wasPlayingBeforeSeekRef.current) {
+        const resumed = await resumeSafeZoneDetection(activeSessionId);
+        if (seekRequestIdRef.current !== requestId) return;
+        setPlaybackState((resumed.playback_state as "playing" | "paused") || "playing");
+        setIsActive(true);
+      }
     } catch (e: any) {
       setError(e.message || "Impossible de deplacer la video");
     } finally {
+      pendingPauseRef.current = null;
+      wasPlayingBeforeSeekRef.current = false;
       setIsSeeking(false);
     }
-  }, [playbackState, sessionId]);
+  }, [openDetectionSocket, playbackState, sessionId]);
+
+  const handleSliderPointerDown = useCallback((e: PointerEvent<HTMLInputElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsSeeking(true);
+    const activeSessionId = sessionIdRef.current ?? sessionId;
+    wasPlayingBeforeSeekRef.current = playbackButtonState === "playing";
+    if (activeSessionId && playbackButtonState === "playing") {
+      pendingPauseRef.current = pauseSafeZoneDetection(activeSessionId)
+        .then((paused) => {
+          setPlaybackState((paused.playback_state as "playing" | "paused") || "paused");
+        })
+        .catch(() => {});
+    } else {
+      pendingPauseRef.current = null;
+    }
+  }, [playbackButtonState, sessionId]);
+
+  const handleSliderChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
+    setSliderUiProgress(Number(e.target.value) / 1000);
+  }, []);
+
+  const handleSliderPointerUp = useCallback((e: PointerEvent<HTMLInputElement>) => {
+    const nextProgress = Number(e.currentTarget.value) / 1000;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    void commitSeek(nextProgress);
+  }, [commitSeek]);
+
+  const handleSliderPointerCancel = useCallback(() => {
+    void commitSeek(sliderUiProgress);
+  }, [commitSeek, sliderUiProgress]);
 
   const formatTime = useCallback((value: number) => {
     if (!Number.isFinite(value) || value < 0) return "00:00";
@@ -310,18 +408,23 @@ const WalkwayDetection = () => {
               <button className="walkway-play-btn" onClick={() => { void handleTogglePlayback(); }}>
                 {playbackButtonState === "paused" ? <Play size={14} /> : <Pause size={14} />}
               </button>
-              <span className="walkway-time">{formatTime(currentFrameIndex / 30)}</span>
+              <span className="walkway-time">{formatTime(displayedCurrentTimeSec)}</span>
               <input
                 className="walkway-range"
                 type="range"
                 min={0}
                 max={1000}
-                value={Math.round(sliderProgress * 1000)}
-                onMouseDown={() => setIsSeeking(true)}
-                onTouchStart={() => setIsSeeking(true)}
-                onChange={(e) => setSliderProgress(Number(e.target.value) / 1000)}
-                onMouseUp={(e) => { void commitSeek(Number((e.target as HTMLInputElement).value) / 1000); }}
-                onTouchEnd={() => { void commitSeek(sliderProgress); }}
+                value={Math.round(displayedSliderProgress * 1000)}
+                onPointerDown={handleSliderPointerDown}
+                onInput={handleSliderChange}
+                onChange={handleSliderChange}
+                onPointerUp={handleSliderPointerUp}
+                onPointerCancel={handleSliderPointerCancel}
+                onKeyUp={(e) => {
+                  if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
+                    void commitSeek(Number((e.target as HTMLInputElement).value) / 1000);
+                  }
+                }}
               />
               <span className="walkway-time">{formatTime(durationSec || (totalFrames > 0 ? totalFrames / 30 : 0))}</span>
             </div>

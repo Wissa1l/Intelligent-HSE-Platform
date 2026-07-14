@@ -28,3 +28,13 @@ __pycache__/
 infra
 .claude/
 .ai
+
+# Ignore large model and video assets
+*.mp4
+*.onnx
+*.pt
+backend-EPI/backend-epi-main/app/videos/
+backend-EPI/backend-epi-main/app/models/
+backend-parking/backend-parking-main/app/videos/
+backend-parking/backend-parking-main/app/models/
+public/videos/

@@ -20,8 +20,7 @@ export const API_CONFIG = {
     endpoints: {
       detect: '/detect/',
     },
-    // Flip to false once the SAFEZONE-AI backend is running
-    mock: true,
+    mock: false,
   },
   parking: {
     baseUrl: import.meta.env.VITE_PARKING_API_URL ?? 'http://localhost:8002',

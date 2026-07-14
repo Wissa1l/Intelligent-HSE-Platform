@@ -1,15 +1,13 @@
-import { LogOut, HardHat, Zap, Car, AlertTriangle, Trash2 } from "lucide-react";
+import { LogOut, HardHat, Zap, Car, AlertTriangle, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { NavLink, Outlet } from "react-router-dom";
-import logo from "@/assets/logo.jpeg";
 import { cn } from "@/lib/utils";
 
 const navItems = [
+  { to: "/walkway", icon: AlertTriangle, label: "Zones Interdites" },
   { to: "/epi", icon: HardHat, label: "EPI" },
   { to: "/zones-dangereuses", icon: Zap, label: "Voie Engins" },
   { to: "/parking", icon: Car, label: "Parking" },
-  { to: "/walkway", icon: AlertTriangle, label: "Zones Interdites" },
-  { to: "/waste", icon: Trash2, label: "Collecte Déchets" },
 ];
 
 const AppLayout = () => {
@@ -17,13 +15,10 @@ const AppLayout = () => {
 
   return (
     <div className="app-grid">
-      {/* Sidebar */}
       <aside className="sidebar">
         <div className="sidebar-header">
-          <img src={logo} alt="Alexsys" className="sidebar-logo-img" />
-          <div>
-            <div className="sidebar-brand-name">ALEXSYS</div>
-            <div className="sidebar-brand-sub">Surveillance IA</div>
+          <div className="sidebar-protection-logo" aria-label="Protection AI">
+            <ShieldCheck size={30} />
           </div>
         </div>
         <nav className="sidebar-nav">
@@ -41,12 +36,11 @@ const AppLayout = () => {
         <div className="sidebar-footer">
           <button onClick={logout}>
             <LogOut size={18} />
-            <span>Déconnexion</span>
+            <span>Deconnexion</span>
           </button>
         </div>
       </aside>
 
-      {/* Main + Panel from each page */}
       <Outlet />
     </div>
   );

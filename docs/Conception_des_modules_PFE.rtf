@@ -1,0 +1,199 @@
+{\rtf1\ansi\deff0
+{\fonttbl{\f0 Calibri;}{\f1 Courier New;}}
+\viewkind4\uc1
+\pard\sa180\sl276\slmult1\b\f0\fs28 Conception des modules\par
+\b0\fs22
+\par
+La conception du systeme propose s'inscrit dans une approche modulaire de la surveillance intelligente fondee sur la vision par ordinateur et l'apprentissage profond. Chaque module repond a un besoin metier specifique, mais repose sur une chaine de traitement commune : acquisition du flux video, extraction des caracteristiques visuelles, detection d'objets d'interet, raisonnement spatial et temporel, puis generation d'indicateurs et d'alertes.\par
+\par
+Sur le plan algorithmique, les differents modules exploitent des modeles de detection de type YOLO. Ces modeles appartiennent a la famille des detecteurs a une seule etape, capables d'effectuer simultanement la localisation et la classification d'objets en temps reel. Cette propriete les rend particulierement adaptes aux applications de videosurveillance intelligente ou la rapidite d'inference est un critere essentiel.\par
+\par
+De maniere generale, pour une image d'entree I appartenant a R^(H x W x C), un reseau convolutif profond applique une succession d'operations de convolution, de normalisation et de non-linearite afin d'obtenir une representation hierarchique des caracteristiques visuelles :\par
+\par
+\f1 F^(l) = sigma( W^(l) * F^(l-1) + b^(l) )\par
+\f0\par
+ou :\par
+- F^(l) represente la carte de caracteristiques a la couche l,\par
+- W^(l) est le noyau de convolution appris,\par
+- b^(l) est le biais,\par
+- * designe l'operation de convolution,\par
+- sigma(.) est une fonction d'activation, generalement de type ReLU ou SiLU.\par
+\par
+Dans les modeles YOLO, la sortie du reseau pour chaque objet detecte peut etre representee par :\par
+\par
+\f1 y_hat = (x, y, w, h, p_c, c_1, c_2, ..., c_K)\par
+\f0\par
+avec :\par
+- (x, y) : coordonnees du centre de la boite englobante,\par
+- (w, h) : largeur et hauteur de la boite,\par
+- p_c : score de presence d'objet,\par
+- c_k : probabilite associee a la classe k.\par
+\par
+La decision finale repose generalement sur un score de confiance :\par
+\par
+\f1 Score = p_c x P(class_k | object)\par
+\f0\par
+Les boites redondantes sont ensuite filtrees par la technique de suppression non maximale (Non-Maximum Suppression, NMS), fondee sur le taux d'intersection sur union :\par
+\par
+\f1 IoU(B_1, B_2) = Area(B_1 inter B_2) / Area(B_1 union B_2)\par
+\f0\par
+\par
+\b 4.1 Conception du module EPI\par
+\b0
+Le module EPI a pour objectif d'automatiser la verification du port des equipements de protection individuelle dans une scene surveillee. Il s'agit d'un module de controle de conformite dont la logique ne repose pas uniquement sur la detection d'objets, mais sur l'interpretation semantique des relations entre une personne et les equipements associes.\par
+\par
+Le processus debute par la detection des personnes et des equipements dans chaque image. Le modele retourne pour chaque objet une boite englobante et une classe parmi l'ensemble des categories d'interet, telles que le casque, le masque, le gilet de securite ou leurs equivalents marquant une non-conformite.\par
+\par
+Soit :\par
+- P_i la i-eme personne detectee,\par
+- R = \{e_1, e_2, ..., e_n\} l'ensemble des EPI requis,\par
+- D(P_i) l'ensemble des equipements detectes et attribues a la personne P_i.\par
+\par
+La conformite de la personne P_i est definie par :\par
+\par
+\f1 C(P_i) = 1 si R subset D(P_i), sinon 0\par
+\f0\par
+L'attribution d'un equipement a une personne s'appuie sur une contrainte geometrique. Soit :\par
+- B_P = (x_p^1, y_p^1, x_p^2, y_p^2) la boite de la personne,\par
+- B_E = (x_e^1, y_e^1, x_e^2, y_e^2) la boite de l'equipement.\par
+\par
+Le centre de l'equipement est donne par :\par
+\par
+\f1 c_E = ((x_e^1 + x_e^2)/2, (y_e^1 + y_e^2)/2)\par
+\f0\par
+On considere que l'equipement appartient a la personne si :\par
+\par
+\f1 x_p^1 <= c_Ex <= x_p^2  et  y_p^1 <= c_Ey <= y_p^2\par
+\f0\par
+Le nombre total de non-conformites dans une image contenant m personnes detectees s'ecrit :\par
+\par
+\f1 N_nc = somme i=1 a m (1 - C(P_i))\par
+\f0\par
+On peut egalement definir un taux global de conformite :\par
+\par
+\f1 T_conf = (somme i=1 a m C(P_i) / m) x 100\par
+\f0\par
+\par
+\b 4.2 Conception du module Zones Interdites\par
+\b0
+Le module Zones Interdites vise a detecter toute intrusion humaine dans une region sensible predefinie. Sa conception repose sur la combinaison d'une detection d'individus et d'un raisonnement geometrique applique a des polygones representant les zones a acces restreint.\par
+\par
+Soit :\par
+- Z = \{(x_1,y_1), (x_2,y_2), ..., (x_k,y_k)\} un polygone definissant une zone interdite,\par
+- B_i = (x_i^1,y_i^1,x_i^2,y_i^2) la boite englobante de la personne P_i.\par
+\par
+Afin de representer la position effective d'une personne dans l'espace au sol, on choisit comme point de reference le centre du bord inferieur de sa boite :\par
+\par
+\f1 p_i = ((x_i^1 + x_i^2)/2, y_i^2)\par
+\f0\par
+La decision d'intrusion est alors donnee par :\par
+\par
+\f1 I(P_i) = 1 si p_i appartient a Z, sinon 0\par
+\f0\par
+Le nombre total d'intrusions detectees dans une image est :\par
+\par
+\f1 N_intr = somme i=1 a m I(P_i)\par
+\f0\par
+Si une meme personne reste dans la zone pendant un intervalle donne, la duree d'intrusion est definie par :\par
+\par
+\f1 T_i = t_i_sortie - t_i_entree\par
+\f0\par
+Cette duree peut etre exploitee pour classifier la gravite :\par
+\par
+\f1 G_i = Faible si T_i < tau_1 ; Moyenne si tau_1 <= T_i < tau_2 ; Critique si T_i >= tau_2\par
+\f0\par
+\par
+\b 4.3 Conception du module Voie Engins\par
+\b0
+Le module Voie Engins a pour finalite de detecter les situations de danger liees a la presence humaine dans les zones de circulation reservees aux engins. Sa conception s'appuie sur une logique de risque contextuel, dans laquelle une alerte ne depend pas seulement de la detection d'un individu, mais aussi de sa position, de sa proximite avec les engins et de la duree d'exposition au danger.\par
+\par
+Soit :\par
+- P_i une personne detectee,\par
+- V_j un engin detecte,\par
+- Z_v le polygone representant la voie des engins.\par
+\par
+La presence non autorisee dans la voie est definie par :\par
+\par
+\f1 A_i = 1 si p_i appartient a Z_v, sinon 0\par
+\f0\par
+avec :\par
+\par
+\f1 p_i = ((x_i^1 + x_i^2)/2, y_i^2)\par
+\f0\par
+Pour mesurer le risque de proximite entre une personne et un engin, on peut utiliser la distance euclidienne entre leurs centres :\par
+\par
+\f1 d(P_i, V_j) = sqrt((x_Pi - x_Vj)^2 + (y_Pi - y_Vj)^2)\par
+\f0\par
+Une situation de proximite dangereuse est detectee lorsque :\par
+\par
+\f1 R_ij = 1 si d(P_i, V_j) < d_s, sinon 0\par
+\f0\par
+La duree de l'exposition a cette proximite est :\par
+\par
+\f1 T_ij = t_ij_fin - t_ij_debut\par
+\f0\par
+On peut alors definir un score synthetique de danger :\par
+\par
+\f1 Score_risque = alpha A_i + beta R_ij + gamma T_ij\par
+\f0\par
+\par
+\b 4.4 Conception du module Parking\par
+\b0
+Le module Parking a pour objectif de determiner l'etat d'occupation des places de stationnement a partir d'une scene video. Sa conception repose sur la modelisation prealable des places sous forme de regions geometriques, puis sur l'evaluation de leur recouvrement avec les vehicules detectes.\par
+\par
+Soit :\par
+- S_k la k-eme place de stationnement,\par
+- V_j la region couverte par le j-eme vehicule detecte.\par
+\par
+Le taux de recouvrement entre une place et un vehicule est defini par :\par
+\par
+\f1 Overlap(S_k, V_j) = Area(S_k inter V_j) / Area(S_k)\par
+\f0\par
+La place est declaree occupee si ce taux est superieur a un seuil theta :\par
+\par
+\f1 Occ(S_k) = 1 si Overlap(S_k, V_j) >= theta, sinon 0\par
+\f0\par
+Le nombre total de places occupees est :\par
+\par
+\f1 N_occ = somme k=1 a n Occ(S_k)\par
+\f0\par
+Le nombre de places libres est alors :\par
+\par
+\f1 N_lib = N - N_occ\par
+\f0\par
+et le taux global d'occupation s'ecrit :\par
+\par
+\f1 T_occ = (N_occ / N) x 100\par
+\f0\par
+\par
+\b 4.5 Perspective deep learning et apprentissage\par
+\b0
+D'un point de vue apprentissage profond, les modules reposent sur des modeles de detection entraines a partir d'images annotees. La fonction de perte globale d'un detecteur de type YOLO peut etre exprimee, de maniere simplifiee, comme la somme de trois composantes :\par
+\par
+\f1 L = lambda_box L_box + lambda_obj L_obj + lambda_cls L_cls\par
+\f0\par
+ou :\par
+- L_box penalise les erreurs de localisation,\par
+- L_obj mesure l'erreur sur la presence d'objet,\par
+- L_cls mesure l'erreur de classification,\par
+- lambda_box, lambda_obj et lambda_cls sont des coefficients de ponderation.\par
+\par
+La composante de localisation peut etre fondee sur une mesure de similarite entre boites :\par
+\par
+\f1 L_box = 1 - IoU(B, B_hat)\par
+\f0\par
+L'objectif general du reseau consiste a apprendre une fonction :\par
+\par
+\f1 f_theta : I -> \{y_hat_1, y_hat_2, ..., y_hat_m\}\par
+\f0\par
+ou theta designe l'ensemble des parametres du modele, et y_hat_i les detections produites pour l'image I.\par
+\par
+\b Conclusion\par
+\b0
+La conception modulaire retenue permet d'articuler de maniere coherente les apports du deep learning et les exigences propres aux scenarios de surveillance etudies. Les reseaux convolutifs et les detecteurs de type YOLO assurent la perception visuelle, tandis que les regles de decision spatiales, temporelles et contextuelles permettent de convertir les detections en evenements interpretables et exploitables.\par
+\par
+Cette approche confere au systeme trois proprietes majeures :\par
+- une capacite de traitement temps reel,\par
+- une adaptabilite a plusieurs cas d'usage,\par
+- une extensibilite permettant l'ajout de nouveaux modules a l'avenir.\par
+}

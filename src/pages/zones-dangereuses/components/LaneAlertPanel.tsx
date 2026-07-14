@@ -29,40 +29,56 @@ const LaneAlertPanel: React.FC<LaneAlertPanelProps> = ({ alerts }) => {
     return <AlertCircle style={{ width: 14, height: 14, flexShrink: 0 }} />;
   };
 
-  const getAlertStyle = (level: string): React.CSSProperties => {
+  const getAlertTone = (level: string) => {
     switch (level) {
-      case "CRITIQUE": return { background: "var(--red-bg)", color: "var(--red)", borderColor: "var(--red)" };
-      case "DANGER":   return { background: "#fff7ed", color: "#c2410c", borderColor: "#fed7aa" };
-      default:         return { background: "var(--amber-bg)", color: "var(--amber)", borderColor: "#fde68a" };
+      case "CRITIQUE":
+        return {
+          cardClassName: "walkway-alert-card",
+          title: "Critique",
+        };
+      case "DANGER":
+        return {
+          cardClassName: "walkway-alert-card lane-alert-warning",
+          title: "Danger",
+        };
+      default:
+        return {
+          cardClassName: "walkway-alert-card",
+          title: "Alerte",
+        };
     }
   };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 260, overflowY: "auto" }}>
       {visible.map((alert, i) => (
-        <div
-          key={i}
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            gap: 8,
-            padding: "8px 10px",
-            borderRadius: 8,
-            border: "1px solid",
-            fontSize: 12,
-            lineHeight: 1.4,
-            ...getAlertStyle(alert.level),
-          }}
-        >
-          {getAlertIcon(alert.level)}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
-              <span style={{ fontFamily: "var(--mono)", fontSize: 10, fontWeight: 700, letterSpacing: "0.5px" }}>
-                {alert.level}
-              </span>
-              <span style={{ color: "var(--text-muted)", fontSize: 10 }}>{alert.timestamp}</span>
+        <div key={i} className={getAlertTone(alert.level).cardClassName} style={{ alignItems: "flex-start" }}>
+          <div className="walkway-alert-icon">
+            {getAlertIcon(alert.level)}
+          </div>
+          <div className="walkway-alert-body" style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, marginBottom: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
+                <span className="walkway-alert-title">{getAlertTone(alert.level).title}</span>
+              </div>
+              <div className="walkway-alert-time" style={{ marginLeft: 0, marginTop: 0 }}>
+                <span>{alert.timestamp}</span>
+              </div>
             </div>
-            <p style={{ margin: 0, fontWeight: 500, fontSize: 12 }}>{alert.message}</p>
+            <p
+              style={{
+                margin: 0,
+                fontWeight: 500,
+                fontSize: 12,
+                color: "var(--text-secondary)",
+                whiteSpace: "normal",
+                overflowWrap: "anywhere",
+                wordBreak: "break-word",
+                lineHeight: 1.45,
+              }}
+            >
+              {alert.message}
+            </p>
           </div>
         </div>
       ))}

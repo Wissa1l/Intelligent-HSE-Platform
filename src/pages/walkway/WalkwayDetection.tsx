@@ -2,16 +2,20 @@ import { useState, useRef, useCallback, useEffect, type ChangeEvent, type Pointe
 import { ShieldCheck, Users, Volume2, Camera, Play, Pause } from "lucide-react";
 import { WALKWAY_ZONE_CONFIG } from "@/data/walkwayZones";
 import { ZoneOverlay } from "./components/ZoneOverlay";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { playAlarm } from "@/utils/sound";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts";
 import {
   loadUrlSafeZoneVideo,
   startSafeZoneDetection,
   stopSafeZoneDetection,
+  getSafeZoneSessionStats,
   pauseSafeZoneDetection,
   resumeSafeZoneDetection,
   seekSafeZoneDetection,
   createSafeZoneWebSocket,
   type SafeZoneDetectionResult,
+  type SafeZoneSessionSummary,
 } from "@/services/safeZoneService";
 import { listVideos, type BlobVideo } from "@/services/videoBlobService";
 
@@ -39,15 +43,28 @@ const WalkwayDetection = () => {
   const [sliderProgress, setSliderProgress] = useState(0);
   const [sliderUiProgress, setSliderUiProgress] = useState(0);
   const [isSeeking, setIsSeeking] = useState(false);
+  const [history, setHistory] = useState<Array<{ frame: number; inZone: number; total: number; events: number }>>([]);
+  const [sessionSummary, setSessionSummary] = useState<SafeZoneSessionSummary | null>(null);
+  const [isCompleted, setIsCompleted] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const currentRunIdRef = useRef(0);
+  const completedRunIdRef = useRef(0);
   const isMutedRef = useRef(muted);
   const isSeekingRef = useRef(false);
   const durationSecRef = useRef(0);
   const seekRequestIdRef = useRef(0);
   const pendingPauseRef = useRef<Promise<void> | null>(null);
   const wasPlayingBeforeSeekRef = useRef(false);
+
+  const loadSessionSummary = useCallback(async (activeSessionId: string, runId: number) => {
+    try {
+      const summary = await getSafeZoneSessionStats(activeSessionId);
+      if (currentRunIdRef.current !== runId) return;
+      setSessionSummary(summary);
+      setIsCompleted(summary.status === "completed");
+    } catch {}
+  }, []);
 
   const openDetectionSocket = useCallback((activeSessionId: string, runId: number) => {
     wsRef.current?.close();
@@ -66,6 +83,15 @@ const WalkwayDetection = () => {
         setCurrentFrameIndex(d.current_frame_index || 0);
         setCurrentTimeSec(d.current_time_sec || 0);
         setDurationSec(d.duration_sec || 0);
+        setHistory((prev) => [
+          ...prev,
+          {
+            frame: d.current_frame_index || 0,
+            inZone: d.in_zone_now || 0,
+            total: d.total_unique || 0,
+            events: (d.gravity_events || []).length,
+          },
+        ]);
         const reachedEnd =
           (typeof d.progress === "number" && d.progress >= 0.999) ||
           ((d.total_frames || 0) > 0 && (d.current_frame_index || 0) >= Math.max((d.total_frames || 0) - 1, 0));
@@ -79,6 +105,11 @@ const WalkwayDetection = () => {
             setCurrentTimeSec(d.duration_sec);
           }
           setPlaybackState("paused");
+          setIsCompleted(true);
+          if (completedRunIdRef.current !== runId) {
+            completedRunIdRef.current = runId;
+            void loadSessionSummary(activeSessionId, runId);
+          }
         }
         if (d.intrusion_detected && !isMutedRef.current) {
           playAlarm("critical");
@@ -102,9 +133,14 @@ const WalkwayDetection = () => {
         }
         setPlaybackState("paused");
         setIsActive(false);
+        if (completedRunIdRef.current !== runId) {
+          completedRunIdRef.current = runId;
+          setIsCompleted(true);
+          void loadSessionSummary(activeSessionId, runId);
+        }
       },
     );
-  }, []);
+  }, [loadSessionSummary]);
 
   const camera = WALKWAY_ZONE_CONFIG[camIdx];
   const isAlerted = intrusion && isActive;
@@ -136,6 +172,10 @@ const WalkwayDetection = () => {
     setSliderProgress(0);
     setSliderUiProgress(0);
     setIsSeeking(false);
+    setHistory([]);
+    setSessionSummary(null);
+    setIsCompleted(false);
+    completedRunIdRef.current = 0;
   }, []);
 
   const stopDetection = useCallback(async () => {
@@ -350,6 +390,24 @@ const WalkwayDetection = () => {
 
   const statusClass = isAlerted ? "alert" : isActive ? "active" : "offline";
   const statusText = isActive ? (fileName || "Analyse") : isUploading ? "Upload..." : "Offline";
+  const summaryStats = sessionSummary?.stats;
+  const intrusionShare = [
+    { name: "Dans zone", value: summaryStats?.max_in_zone ?? inZone, fill: "#c9545d" },
+    { name: "Hors zone", value: Math.max((summaryStats?.total_unique ?? totalUnique) - (summaryStats?.max_in_zone ?? inZone), 0), fill: "#163c6b" },
+  ];
+  const severityCounts = [
+    { name: "Critique", value: summaryStats?.high_gravity_count ?? 0, fill: "#c9545d" },
+    { name: "Moyenne", value: summaryStats?.medium_gravity_count ?? 0, fill: "#2c8aa4" },
+    { name: "Legere", value: summaryStats?.low_gravity_count ?? 0, fill: "#2b5f9e" },
+  ];
+  const sessionOverview = [
+    { name: "Personnes", value: summaryStats?.total_unique ?? totalUnique, fill: "#2b5f9e" },
+    { name: "Pic zone", value: summaryStats?.max_in_zone ?? inZone, fill: "#1d5f86" },
+  ];
+  const showDashboard =
+    !!selectedVideo &&
+    history.length > 0 &&
+    (isCompleted || sessionSummary?.status === "completed");
 
   return (
     <>
@@ -383,7 +441,7 @@ const WalkwayDetection = () => {
                 <img
                   src={frame.startsWith("data:") ? frame : `data:image/jpeg;base64,${frame}`}
                   alt="Detection"
-                  style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                 />
                 <ZoneOverlay zones={camera.zones} alertedZoneIds={alertedZoneIds} />
               </div>
@@ -403,9 +461,14 @@ const WalkwayDetection = () => {
             </div>
           </div>
 
-          {sessionId && (
+          {selectedVideo && (
             <div className="walkway-controls">
-              <button className="walkway-play-btn" onClick={() => { void handleTogglePlayback(); }}>
+              <button
+                className="walkway-play-btn"
+                onClick={() => { void handleTogglePlayback(); }}
+                disabled={!sessionId}
+                type="button"
+              >
                 {playbackButtonState === "paused" ? <Play size={14} /> : <Pause size={14} />}
               </button>
               <span className="walkway-time">{formatTime(displayedCurrentTimeSec)}</span>
@@ -415,6 +478,7 @@ const WalkwayDetection = () => {
                 min={0}
                 max={1000}
                 value={Math.round(displayedSliderProgress * 1000)}
+                disabled={!sessionId}
                 onPointerDown={handleSliderPointerDown}
                 onInput={handleSliderChange}
                 onChange={handleSliderChange}
@@ -430,6 +494,117 @@ const WalkwayDetection = () => {
             </div>
           )}
         </div>
+
+        {showDashboard && (
+        <div className="walkway-dashboard">
+          <div className="parking-chart-grid">
+            <section className="parking-chart-card">
+              <div className="parking-chart-head">
+                <span>Evolution en zone</span>
+                <strong>{summaryStats?.max_in_zone ?? inZone}</strong>
+              </div>
+              <ChartContainer
+                config={{
+                  inZone: { label: "Dans zone", color: "#c9545d" },
+                  total: { label: "Total detecte", color: "#2b5f9e" },
+                }}
+                className="h-[220px] w-full"
+              >
+                <AreaChart data={history}>
+                  <defs>
+                    <linearGradient id="walkwayZoneFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#c9545d" stopOpacity={0.35} />
+                      <stop offset="95%" stopColor="#c9545d" stopOpacity={0.04} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="frame" tickLine={false} axisLine={false} />
+                  <YAxis tickLine={false} axisLine={false} width={28} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Area type="monotone" dataKey="inZone" stroke="var(--color-inZone)" fill="url(#walkwayZoneFill)" strokeWidth={2} />
+                  <Area type="monotone" dataKey="total" stroke="var(--color-total)" fillOpacity={0} strokeWidth={2} />
+                </AreaChart>
+              </ChartContainer>
+            </section>
+
+            <section className="parking-chart-card">
+              <div className="parking-chart-head">
+                <span>Vue session</span>
+                <strong>{summaryStats?.total_unique ?? totalUnique}</strong>
+              </div>
+              <ChartContainer
+                config={{
+                  Personnes: { label: "Personnes detectees", color: "#2b5f9e" },
+                  PicZone: { label: "Pic en zone", color: "#1d5f86" },
+                }}
+                className="h-[220px] w-full"
+              >
+                <BarChart data={sessionOverview}>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="name" tickLine={false} axisLine={false} />
+                  <YAxis tickLine={false} axisLine={false} allowDecimals={false} width={28} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Bar dataKey="value" radius={[8, 8, 0, 0]}>
+                    {sessionOverview.map((entry) => (
+                      <Cell key={entry.name} fill={entry.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ChartContainer>
+            </section>
+
+            <section className="parking-chart-card">
+              <div className="parking-chart-head">
+                <span>Repartition intrusion</span>
+                <strong>{summaryStats?.max_in_zone ?? inZone}</strong>
+              </div>
+              <ChartContainer
+                config={{
+                  DansZone: { label: "Dans zone", color: "#c9545d" },
+                  HorsZone: { label: "Hors zone", color: "#163c6b" },
+                }}
+                className="h-[220px] w-full"
+              >
+                <PieChart>
+                  <Pie data={intrusionShare} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={4}>
+                    {intrusionShare.map((entry) => (
+                      <Cell key={entry.name} fill={entry.fill} />
+                    ))}
+                  </Pie>
+                  <ChartTooltip content={<ChartTooltipContent nameKey="name" />} />
+                </PieChart>
+              </ChartContainer>
+            </section>
+
+            <section className="parking-chart-card">
+              <div className="parking-chart-head">
+                <span>Gravite alertes</span>
+                <strong>{severityCounts.reduce((sum, item) => sum + item.value, 0)}</strong>
+              </div>
+              <ChartContainer
+                  config={{
+                    Critique: { label: "Critique", color: "#c9545d" },
+                    Moyenne: { label: "Moyenne", color: "#2c8aa4" },
+                    Legere: { label: "Legere", color: "#2b5f9e" },
+                  }}
+                className="h-[220px] w-full"
+              >
+                <BarChart data={severityCounts}>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="name" tickLine={false} axisLine={false} />
+                  <YAxis tickLine={false} axisLine={false} allowDecimals={false} width={28} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Bar dataKey="value" radius={[8, 8, 0, 0]}>
+                    {severityCounts.map((entry) => (
+                      <Cell key={entry.name} fill={entry.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ChartContainer>
+            </section>
+          </div>
+        </div>
+        )}
       </div>
 
       <div className="panel">

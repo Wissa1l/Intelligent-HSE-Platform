@@ -12,7 +12,6 @@ import { AuthProvider } from "@/context/AuthContext";
 import ZonesDangereuses from "./pages/zones-dangereuses/ZonesDangereuses";
 import ParkingDetection from "./pages/parking/ParkingDetection";
 import WalkwayDetection from "./pages/walkway/WalkwayDetection";
-import WasteCollection from "./pages/waste/WasteCollection";
 
 
 const queryClient = new QueryClient();
@@ -39,7 +38,6 @@ const App = () => (
                 <Route path="/zones-dangereuses" element={<ZonesDangereuses />} />
                 <Route path="/parking" element={<ParkingDetection />} />
                 <Route path="/walkway" element={<WalkwayDetection />} />
-                <Route path="/waste" element={<WasteCollection />} />
               </Route>
             </Route>
             <Route path="*" element={<NotFound />} />

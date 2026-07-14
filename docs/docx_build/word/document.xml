@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>Conception des modules</w:t></w:r></w:p>
+
+    <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>4.1 Conception du module EPI</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Dans le cadre de ce projet, le module EPI a été conçu pour automatiser le contrôle du port des équipements de protection individuelle dans les zones surveillées. L’idée principale de ce module est de vérifier, pour chaque personne détectée dans une scène, si les équipements exigés par le contexte de travail sont bien présents. Cette vérification permet de transformer une simple détection visuelle en une évaluation concrète du respect des règles de sécurité.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Le fonctionnement du module commence par la détection des personnes dans l’image. Une fois les individus localisés, le système recherche les équipements visibles, comme le casque ou le gilet, puis tente de les rattacher à la bonne personne. Cette étape est importante, car la présence d’un équipement dans une image ne signifie pas automatiquement qu’il est porté par la personne concernée.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Pour formaliser ce principe, on considère : P_i une personne détectée, E_j un équipement détecté, et R={e_1,e_2,...,e_n} l’ensemble des équipements requis.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Le centre d’un objet détecté est calculé à partir de sa boîte englobante :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>C(x,y)=((x_1+x_2)/2,(y_1+y_2)/2)</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Ensuite, l’association entre une personne et un équipement peut être estimée à partir de la distance entre leurs centres :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>d(P_i,E_j)=√((x_p-x_e)^2+(y_p-y_e)^2)</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Si cette distance reste inférieure à un seuil δ, l’équipement est considéré comme associé à la personne :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>E_j ∈ P_i si d(P_i,E_j)&lt;δ</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Si l’on note D(P_i) l’ensemble des équipements associés à la personne P_i, alors son niveau de conformité peut être défini par :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>C(P_i)=|D(P_i) ∩ R| / |R|</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Cette expression permet de mesurer le degré de conformité de façon progressive. Une valeur proche de 1 traduit une conformité élevée, tandis qu’une valeur faible indique qu’il manque un ou plusieurs équipements.</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>N_nonconf=Σ(i=1→m)(1-C(P_i))</w:t></w:r></w:p>
+    <w:p><w:r><w:t>De la même manière, le niveau moyen de conformité sur toute la scène peut être calculé par :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>S_epi=(1/m) Σ(i=1→m) C(P_i)</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Ainsi, ce module ne se limite pas à repérer des objets dans une image, mais cherche réellement à estimer si les consignes de sécurité sont respectées. C’est ce qui lui donne une valeur pratique dans un contexte industriel.</w:t></w:r></w:p>
+
+    <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>4.2 Conception du module Zones Interdites</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Le module Zones Interdites a été pensé pour répondre à un besoin simple mais essentiel : détecter automatiquement la présence d’une personne dans un espace où elle ne devrait pas se trouver. Dans un environnement industriel, certaines zones peuvent présenter un niveau de risque élevé ou être réservées à des opérations particulières. Il devient alors nécessaire de disposer d’un mécanisme automatique capable de signaler toute intrusion.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Le principe du module repose sur deux éléments complémentaires. D’une part, il faut détecter les personnes dans le flux vidéo. D’autre part, il faut représenter les zones sensibles sous une forme exploitable par le système, en l’occurrence un polygone défini à l’avance.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>On note : Z la zone interdite, P_i une personne détectée, et p_i le point représentant sa position dans l’image.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Pour représenter la position de la personne, il est plus pertinent d’utiliser le centre de la partie inférieure de sa boîte englobante, car ce point correspond mieux à sa position réelle au sol :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>p_i=((x_1+x_2)/2,y_2)</w:t></w:r></w:p>
+    <w:p><w:r><w:t>À partir de ce point, la condition d’intrusion peut être exprimée comme suit :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>I(P_i)=1 si p_i ∈ Z, sinon 0</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Le nombre total d’intrusions dans une scène devient alors :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>N_intr=Σ(i=1→m) I(P_i)</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Pour rendre l’analyse plus utile dans un contexte réel, il est également intéressant d’introduire une dimension temporelle. Si une personne entre dans la zone interdite et y reste plusieurs secondes, la gravité de l’événement ne sera pas la même que dans le cas d’un simple passage rapide. La durée de présence peut ainsi être définie par :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>T_i=t_i(sortie)-t_i(entree)</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Cette durée peut ensuite servir à qualifier le niveau de gravité :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>G_i=Faible si T_i&lt;τ_1 ; Moyen si τ_1≤T_i&lt;τ_2 ; Critique si T_i≥τ_2</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Cette conception permet au module de ne pas se contenter d’une décision instantanée, mais d’intégrer aussi la persistance de l’intrusion. Cela le rend plus pertinent dans un système de surveillance intelligent.</w:t></w:r></w:p>
+
+    <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>4.3 Conception du module Voie Engins</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Le module Voie Engins a été conçu pour surveiller les zones de circulation réservées aux véhicules industriels et détecter les situations qui peuvent mettre les personnes en danger. Dans un environnement où circulent des engins, le risque ne provient pas seulement de la présence d’un objet ou d’un individu, mais surtout de leur interaction dans un même espace.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Dans cette logique, le module doit d’abord détecter les personnes et les engins présents dans la scène, puis analyser leurs positions respectives par rapport à la zone de circulation. Il doit également prendre en compte la notion de proximité et la durée pendant laquelle une situation à risque persiste.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Soit : P_i une personne détectée, V_j un engin détecté, et Z_v la voie de circulation réservée aux engins.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>La première condition à vérifier est la présence d’une personne dans la voie elle-même :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>A(P_i)=1 si p_i ∈ Z_v, sinon 0</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Ensuite, pour mesurer le danger lié à la proximité entre une personne et un engin, on utilise la distance euclidienne entre leurs centres :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>d(P_i,V_j)=√((x_p-x_v)^2+(y_p-y_v)^2)</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Une situation de danger est alors détectée lorsque cette distance devient inférieure à un seuil de sécurité d_s :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>D_ij=1 si d(P_i,V_j)&lt;d_s, sinon 0</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Comme dans le module précédent, la durée joue un rôle important. Une présence très brève dans la zone peut être moins critique qu’une exposition prolongée. On définit donc :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>T_ij=t_fin-t_debut</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Afin d’obtenir une estimation globale du niveau de danger, on peut combiner ces différents facteurs dans un score unique :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>Risk=αA(P_i)+βD_ij+γT_ij</w:t></w:r></w:p>
+    <w:p><w:r><w:t>où α, β et γ sont des coefficients permettant d’ajuster l’importance relative de chaque facteur.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Cette formulation montre bien que le module Voie Engins ne se limite pas à détecter des objets. Il cherche surtout à interpréter une situation, en tenant compte du contexte spatial et temporel. C’est cette dimension contextuelle qui donne au module sa pertinence dans un cadre industriel.</w:t></w:r></w:p>
+
+    <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>4.4 Conception du module Parking</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Le module Parking a été intégré au système afin d’étendre la supervision intelligente à la gestion des espaces de stationnement. Son objectif est de déterminer automatiquement si une place est libre ou occupée, puis d’en déduire l’état global du parking.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>La logique adoptée repose sur une modélisation préalable des places de stationnement, chacune étant représentée comme une zone bien définie dans l’image. À partir de là, les véhicules détectés sont comparés à ces zones pour savoir s’ils occupent ou non une place donnée.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Soit : S_k une place de stationnement, et V_j un véhicule détecté.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>L’occupation d’une place peut être estimée par le taux de recouvrement entre la région de la place et celle du véhicule :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>O(S_k,V_j)=Area(S_k ∩ V_j) / Area(S_k)</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Une place est alors considérée comme occupée si ce taux dépasse un seuil θ :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>Occ(S_k)=1 si O(S_k,V_j)≥θ, sinon 0</w:t></w:r></w:p>
+    <w:p><w:r><w:t>À partir de cette décision binaire, on peut calculer le nombre total de places occupées :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>N_occ=Σ(k=1→n) Occ(S_k)</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Si N représente le nombre total de places, alors le nombre de places libres est :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>N_lib=N-N_occ</w:t></w:r></w:p>
+    <w:p><w:r><w:t>et le taux global d’occupation du parking devient :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>T_occ=(N_occ/N) × 100</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Cette modélisation permet de produire des informations directement exploitables, comme le nombre de places disponibles ou le pourcentage d’occupation. Le module apporte ainsi une dimension plus opérationnelle au système global, en combinant surveillance visuelle et gestion intelligente de l’espace.</w:t></w:r></w:p>
+
+    <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Conclusion générale sur la conception des modules</w:t></w:r></w:p>
+    <w:p><w:r><w:t>La conception des différents modules met en évidence une idée centrale du projet : construire une plateforme unique capable de traiter plusieurs scénarios de surveillance à partir d’un socle commun de vision par ordinateur. Même si chaque module répond à un besoin particulier, tous reposent sur la même logique générale : détecter, localiser, interpréter, puis décider.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Cette logique globale peut être résumée par la relation suivante :</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Formula"/></w:pPr><w:r><w:t>F(I)=R_metier(A_geo(D_obj(I)),T_temp)</w:t></w:r></w:p>
+    <w:p><w:r><w:t>où D_obj(I) représente la détection des objets dans l’image, A_geo correspond à l’analyse géométrique, R_metier désigne les règles de décision propres au module, et T_temp représente la prise en compte du temps.</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Autrement dit, le système commence par percevoir la scène, puis il applique une interprétation géométrique et métier pour transformer les détections brutes en événements significatifs. Cette approche rend la plateforme à la fois flexible, évolutive et adaptée aux besoins réels de la surveillance intelligente.</w:t></w:r></w:p>
+
+    <w:sectPr>
+      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>
